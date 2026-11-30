@@ -1,16 +1,23 @@
-name: Beta deployment smoke
+name: Deployment smoke
+run-name: Smoke check · ${{ github.event.deployment.environment || inputs.target || 'beta' }}
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Railway environment
+        type: choice
+        options: [beta, production]
+        default: beta
+      expected_commit:
+        description: Full deployed Git SHA (required for production)
+        type: string
+        required: false
   deployment_status:
 
 permissions:
   contents: read
   deployments: read
-
-concurrency:
-  group: beta-deployment-smoke
-  cancel-in-progress: false
 
 jobs:
   smoke:
@@ -18,14 +25,20 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.deployment_status.state == 'success' &&
        github.event.deployment_status.creator.login == 'railway-app[bot]' &&
-       github.event.deployment.environment == 'CurateDS / beta' &&
-       github.event.deployment.payload.environmentId == '9ec45f12-7e4f-4328-9348-05f48c16dd5e')
-    name: Read-only beta deployment check
+       github.event.deployment.creator.login == 'railway-app[bot]' &&
+       ((github.event.deployment.environment == 'CurateDS / beta' &&
+         github.event.deployment.payload.environmentId == '9ec45f12-7e4f-4328-9348-05f48c16dd5e') ||
+        (github.event.deployment.environment == 'CurateDS / production' &&
+         github.event.deployment.payload.environmentId == '1af4d01b-2ac1-45e3-8324-4f9f38df380e')))
+    name: Read-only deployment check
+    concurrency:
+      group: deployment-smoke-${{ github.event.deployment.id || github.run_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      BETA_ORIGIN: https://curateds-client-beta.up.railway.app
-      EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
+      TARGET: ${{ github.event.deployment.environment == 'CurateDS / production' && 'production' || inputs.target || 'beta' }}
+      EXPECTED_COMMIT: ${{ github.event.deployment.sha || inputs.expected_commit }}
       DEPLOYMENT_ID: ${{ github.event.deployment.id }}
 
     steps:
@@ -38,32 +51,44 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
+      - name: Select live environment
+        shell: bash
+        run: |
+          case "$TARGET" in
+            beta) origin=https://curateds-client-beta.up.railway.app ;;
+            production) origin=https://curateds-client-production.up.railway.app ;;
+            *) echo "Unknown smoke target" >&2; exit 1 ;;
+          esac
+          if [[ "$TARGET" == production || "$GITHUB_EVENT_NAME" == deployment_status || -n "$EXPECTED_COMMIT" ]]; then
+            if [[ ! "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "A full lowercase expected deployment SHA is required." >&2
+              exit 1
+            fi
+          fi
+          echo "DEPLOYMENT_ORIGIN=$origin" >> "$GITHUB_ENV"
+          {
+            echo "### $TARGET deployment smoke"
+            echo
+            echo "Target: \`$origin\`"
+            [[ -z "$DEPLOYMENT_ID" ]] || echo "GitHub deployment ID: $DEPLOYMENT_ID"
+            [[ -z "$EXPECTED_COMMIT" ]] || echo "Expected commit: \`$EXPECTED_COMMIT\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Identify a superseded Railway notification
         if: github.event_name == 'deployment_status'
         id: notification
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node .github/scripts/beta-smoke-event.mjs
+        run: node .github/scripts/deployment-smoke-event.mjs
 
-      - name: Check deployed beta
+      - name: Check live deployment
         if: steps.notification.outputs.superseded != 'true'
         shell: bash
         run: |
-          args=(--origin "$BETA_ORIGIN")
-          if [[ "$GITHUB_EVENT_NAME" == deployment_status ]]; then
-            args+=(--expected-commit "${EXPECTED_COMMIT:?Missing deployment SHA}")
-          fi
-          {
-            echo "### Beta deployment smoke"
-            echo
-            echo "Target: \`$BETA_ORIGIN\`"
-            echo
-            if [[ "$GITHUB_EVENT_NAME" == deployment_status ]]; then
-              echo "GitHub deployment ID: $DEPLOYMENT_ID"
-              echo
-            fi
-            echo '~~~text'
-          } >> "$GITHUB_STEP_SUMMARY"
+          args=(--origin "$DEPLOYMENT_ORIGIN")
+          if [[ -n "$EXPECTED_COMMIT" ]]; then args+=(--expected-commit "$EXPECTED_COMMIT"); fi
+          if [[ "$TARGET" == production ]]; then args+=(--wait-for-ready); fi
+          echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
           status=0
           node apps/web/scripts/check-deployment.mjs "${args[@]}" 2>&1 |
             tee -a "$GITHUB_STEP_SUMMARY" || status=$?

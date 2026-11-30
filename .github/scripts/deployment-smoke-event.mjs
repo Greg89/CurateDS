@@ -42,7 +42,7 @@ async function classifyEvent() {
         "api", `repos/${process.env.GITHUB_REPOSITORY}/${path}`,
       ], { encoding: "utf8", timeout: 15000 })),
       liveCommit: async () => {
-        const response = await fetch(new URL("/health", process.env.BETA_ORIGIN), {
+        const response = await fetch(new URL("/health", process.env.DEPLOYMENT_ORIGIN), {
           method: "HEAD", redirect: "error", signal: AbortSignal.timeout(10000),
         });
         return response.ok ? response.headers.get("x-curateds-commit") : null;
@@ -53,7 +53,7 @@ async function classifyEvent() {
   }
   if (newer) {
     const { deployment, deployment_status: status } = event;
-    const message = `Smoke skipped for repeated Railway status ${status.id} on deployment ${deployment.id} (${deployment.sha}). Beta serves newer successful deployment ${newer.id} (${newer.sha}).`;
+    const message = `Smoke skipped for repeated Railway status ${status.id} on deployment ${deployment.id} (${deployment.sha}). ${deployment.environment} serves newer successful deployment ${newer.id} (${newer.sha}).`;
     console.log(message);
     await appendFile(process.env.GITHUB_STEP_SUMMARY, message + "\n");
     await appendFile(process.env.GITHUB_OUTPUT, "superseded=true\n");
