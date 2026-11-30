@@ -1,11 +1,16 @@
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
+
+class SmokeFailure extends Error {}
+class TransientFailure extends SmokeFailure {}
+
 function assert(value, message) {
-  if (!value) throw new Error(message);
+  if (!value) throw new SmokeFailure(message);
 }
 export async function checkDeployment(
   value,
-  { fetcher = fetch, log = console.log, expectedCommit } = {},
+  { fetcher = fetch, log = console.log, expectedCommit, waitForReady = false, sleep = delay } = {},
 ) {
   const url = new URL(value);
   assert(
@@ -20,33 +25,64 @@ export async function checkDeployment(
     "Use an exact HTTPS origin or loopback HTTP.",
   );
   const origin = url.origin;
-  const get = (path) =>
-    fetcher(origin + path, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(15000),
-    });
+  const get = async (path, label = path) => {
+    try {
+      return await fetcher(origin + path, {
+        redirect: "manual", signal: AbortSignal.timeout(15000),
+      });
+    } catch (error) {
+      // Never print raw fetch errors, which may include URLs or other request details.
+      const code = error?.cause?.code;
+      const timeout = error?.name === "TimeoutError" || error?.name === "AbortError";
+      const temporaryCodes = ["ECONNRESET", "ECONNREFUSED", "EAI_AGAIN", "ENOTFOUND",
+        "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_SOCKET"];
+      if (timeout || temporaryCodes.includes(code) || (error instanceof TypeError && !code)) {
+        const reason = timeout ? "timeout" : code ?? "network error";
+        throw new TransientFailure(`GET ${label} failed (${reason}).`);
+      }
+      throw new SmokeFailure(`GET ${label} failed before an HTTP response.`);
+    }
+  };
   assert(
     expectedCommit === undefined || /^[a-f0-9]{40}$/.test(expectedCommit),
     "Expected commit must be a full lowercase Git SHA.",
   );
-  const verifyCommit = (response, phase) => {
+  const checkHealth = async (phase) => {
+    const response = await get("/health");
+    assert(!response.headers.has("set-cookie"), "Readiness changed an account session.");
+    if (response.status !== 200) {
+      await response.body?.cancel();
+      const message = `GET /health returned HTTP ${response.status} ${phase}.`;
+      if ([502, 503, 504].includes(response.status)) throw new TransientFailure(message);
+      throw new SmokeFailure(message);
+    }
+    let payload;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      if (error instanceof SyntaxError) throw new SmokeFailure("GET /health returned invalid JSON.");
+      throw new TransientFailure("GET /health response body could not be read.");
+    }
+    assert(payload?.application === "curateds-web-v2", "GET /health returned an unexpected application.");
     if (expectedCommit === undefined) return;
     const actual = response.headers.get("x-curateds-commit");
-    const observed = /^[a-f0-9]{40}$/.test(actual ?? "") ? actual : "missing or invalid";
-    log(`Deployment commit ${phase}: expected ${expectedCommit}, observed ${observed}.`);
-    assert(response.ok && actual === expectedCommit, "Deployment commit could not be verified.");
+    const valid = /^[a-f0-9]{40}$/.test(actual ?? "");
+    log(`Deployment commit ${phase}: expected ${expectedCommit}, observed ${valid ? actual : "missing or invalid"}.`);
+    assert(valid, "GET /health returned a missing or invalid deployment commit.");
+    if (actual !== expectedCommit) throw new TransientFailure("Live deployment commit differs from the expected SHA.");
   };
-  const health = await get("/health");
-  assert(
-    health.status === 200 &&
-      (await health.json()).application === "curateds-web-v2",
-    "Web readiness failed.",
-  );
-  assert(
-    !health.headers.has("set-cookie"),
-    "Readiness changed an account session.",
-  );
-  verifyCommit(health, "before smoke");
+
+  const attempts = waitForReady ? 6 : 1;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      await checkHealth("before smoke");
+      break;
+    } catch (error) {
+      if (!(error instanceof TransientFailure) || attempt === attempts) throw error;
+      log(`Readiness attempt ${attempt}/${attempts}: ${error.message} Retrying in 5s.`);
+      await sleep(5000);
+    }
+  }
   log("PASS: Web readiness and API connectivity.");
   const home = await get("/");
   assert(home.status === 200, "Landing page failed.");
@@ -64,7 +100,7 @@ export async function checkDeployment(
   );
   for (const script of scripts) {
     assert(script.origin === origin, "Unexpected script origin.");
-    const asset = await get(script.pathname + script.search);
+    const asset = await get(script.pathname + script.search, "client JavaScript");
     assert(
       asset.status === 200 &&
         /javascript/.test(asset.headers.get("content-type") ?? ""),
@@ -87,7 +123,7 @@ export async function checkDeployment(
     "Protected page did not require sign-in.",
   );
   await protectedPage.body?.cancel();
-  const login = await get("/auth/login?returnTo=%2Fcollections");
+  const login = await get("/auth/login?returnTo=%2Fcollections", "/auth/login");
   assert([302, 307].includes(login.status), "Login redirect failed.");
   const authorize = new URL(login.headers.get("location"));
   assert(
@@ -99,7 +135,7 @@ export async function checkDeployment(
   );
   await login.body?.cancel();
   log("PASS: anonymous denial, login redirect, callback origin, and PKCE.");
-  const missing = await get("/showcase/cutover-missing-" + crypto.randomUUID());
+  const missing = await get("/showcase/cutover-missing-" + crypto.randomUUID(), "missing public showcase");
   assert(
     missing.status === 404 &&
       /no-store/.test(missing.headers.get("cache-control") ?? "") &&
@@ -119,12 +155,10 @@ export async function checkDeployment(
   await css.body?.cancel();
   log("PASS: public error boundary and stylesheet.");
   if (expectedCommit !== undefined) {
-    const finalHealth = await get("/health");
-    verifyCommit(finalHealth, "after smoke");
-    await finalHealth.body?.cancel();
+    await checkHealth("after smoke");
   }
   log(
-    "Read-only deployment smoke passed. Live sign-in, owner workflows, storage privacy, and publication lifecycle still require beta acceptance.",
+    "Read-only deployment smoke passed. Live sign-in, owner workflows, storage privacy, and publication lifecycle require separate acceptance.",
   );
 }
 if (
@@ -133,13 +167,16 @@ if (
 ) {
   try {
     const { values } = parseArgs({
-      options: { origin: { type: "string" }, "expected-commit": { type: "string" } },
+      options: {
+        origin: { type: "string" }, "expected-commit": { type: "string" },
+        "wait-for-ready": { type: "boolean", default: false },
+      },
     });
-    await checkDeployment(values.origin, { expectedCommit: values["expected-commit"] });
-  } catch {
-    console.error(
-      "FAIL: deployment smoke failed. Check readiness, Auth0 settings, and deployed routes; no response bodies or secrets were logged.",
-    );
+    await checkDeployment(values.origin, {
+      expectedCommit: values["expected-commit"], waitForReady: values["wait-for-ready"],
+    });
+  } catch (error) {
+    console.error(`FAIL: ${error instanceof SmokeFailure ? error.message : "Could not complete the deployment check."}`);
     process.exitCode = 1;
   }
 }

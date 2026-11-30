@@ -44,7 +44,11 @@ Railway deploys beta from `develop` and production from `main`. Each environment
 
 Configure the web with `APP_BASE_URL`, `API_BASE_URL`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET` and `AUTH0_AUDIENCE`. Use the exact web origin for each environment and register its `/auth/callback` and logout origin in Auth0. The API takes `Auth0__Domain`, `Auth0__Audience`, `ConnectionStrings__CatalogDb`, `Cors__AllowedOrigins__0` and optional `Serilog__SeqUrl`. Keep private media and publication settings aligned with the [publication acceptance checklist](docs/publication-acceptance.md).
 
-After a successful Railway beta deployment, the GitHub smoke job checks the live web SHA before and after its read-only suite. For a repeated Railway success, the workflow skips the suite only when GitHub’s deployment history confirms a newer successful beta deployment matching the live SHA. The job summary records both deployments. Fresh attempts, unconfirmed mismatches and manual runs use the normal checker.
+The **Deployment smoke** workflow runs after Railway reports a successful beta or production deployment. It checks the event’s full SHA against the live web `/health` header before and after the read-only suite. The summary records the origin, GitHub deployment ID and SHA comparisons. A repeated status is skipped only when GitHub’s history confirms a newer successful deployment in the same environment matching the live SHA.
+
+Production allows up to six initial readiness attempts, five seconds apart, for transient network errors, HTTP 502/503/504 or a previously deployed SHA. A persistent mismatch fails. Functional assertions and the final SHA comparison run once. Diagnostics include the failed check and safe transport or HTTP details.
+
+To recheck production manually, select **production** and enter the full deployed SHA in Actions, or run `gh workflow run beta-smoke.yml --ref main -f target=production -f expected_commit=FULL_GIT_SHA`. Manual dispatch defaults to beta for compatibility.
 
 You can also run the checker against a known deployment.
 
