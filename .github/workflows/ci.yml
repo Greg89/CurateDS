@@ -93,29 +93,28 @@ jobs:
       - name: Test web
         run: npm run test:web
 
-      - name: Build legacy reference client
-        run: npm run build:web:legacy
+      - name: Verify generated web types
+        run: |
+          npm run contracts --workspace @curateds/web
+          git diff --exit-code -- apps/web/src/lib/generated/api.d.ts
 
-      - name: Test legacy reference client
-        run: npm run test:web:legacy
-
-      - name: Install V2 browser
+      - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
       - name: Build deployment image
         run: docker build -f apps/web/Dockerfile -t curateds-web-regression .
 
-      - name: Test V2 browser flows in deployment image
-        id: v2-browser
+      - name: Test browser flows in deployment image
+        id: browser
         env:
           PLAYWRIGHT_DOCKER_IMAGE: curateds-web-regression
-        run: npm run test:e2e --workspace @curateds/web-v2
+        run: npm run test:e2e
 
-      - name: Upload V2 Playwright failure artifacts
-        if: ${{ failure() && steps.v2-browser.outcome == 'failure' }}
+      - name: Upload Playwright failure artifacts
+        if: ${{ failure() && steps.browser.outcome == 'failure' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: v2-playwright-failure
-          path: apps/web-v2/test-results/
+          name: web-playwright-failure
+          path: apps/web/test-results/
           if-no-files-found: warn
           retention-days: 7

@@ -31,7 +31,6 @@ services:
       Storage__AccessKey: curateds-local
       Storage__SecretKey: curateds-local-development-only
       Storage__BucketName: curateds-local-media
-      Storage__EnablePublicReadPolicy: "false"
       Storage__EnforcePrivateReadPolicy: "true"
     depends_on:
       catalog-storage:

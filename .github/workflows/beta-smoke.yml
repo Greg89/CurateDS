@@ -56,7 +56,7 @@ jobs:
             echo '~~~text'
           } >> "$GITHUB_STEP_SUMMARY"
           status=0
-          node apps/web-v2/scripts/check-deployment.mjs "${args[@]}" 2>&1 |
+          node apps/web/scripts/check-deployment.mjs "${args[@]}" 2>&1 |
             tee -a "$GITHUB_STEP_SUMMARY" || status=$?
           echo '~~~' >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
