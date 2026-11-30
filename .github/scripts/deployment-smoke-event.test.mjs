@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { supersedingDeployment } from "./beta-smoke-event.mjs";
+import { supersedingDeployment } from "./deployment-smoke-event.mjs";
 
 const railway = { login: "railway-app[bot]" };
 const oldSha = "a".repeat(40);
@@ -16,14 +16,14 @@ const repeat = { ...previous, id: 4, created_at: "2026-11-30T15:31:46Z" };
 const inactive = { ...success, id: 5, state: "inactive", created_at: "2026-11-30T15:31:50Z" };
 
 function classify({ oldStatuses = [repeat, previous], deployments = [newer],
-  newStatuses = [inactive, success], live = newSha } = {}) {
+  newStatuses = [inactive, success], live = newSha, target = deployment } = {}) {
   const data = new Map([
     ["deployments/101/statuses?per_page=100", oldStatuses],
-    [`deployments?sha=${newSha}&environment=CurateDS+%2F+beta&per_page=100`, deployments],
+    [`deployments?sha=${newSha}&${new URLSearchParams({ environment: target.environment })}&per_page=100`, deployments],
     ["deployments/102/statuses?per_page=100", newStatuses],
     ["deployments/103/statuses?per_page=100", [{ ...success, state: "failure" }]],
   ]);
-  return supersedingDeployment({ deployment, deployment_status: repeat }, {
+  return supersedingDeployment({ deployment: target, deployment_status: repeat }, {
     liveCommit: async () => live,
     api: async (path) => {
       assert.ok(data.has(path), `Unexpected API request: ${path}`);
@@ -58,4 +58,11 @@ test("the newer deployment must have been successful when the repeat was posted"
 test("an inconclusive latest candidate cannot fall back to an older success for the same SHA", async () => {
   const latest = { ...newer, id: 103, created_at: "2026-11-30T15:30:00Z" };
   assert.equal(await classify({ deployments: [latest, newer] }), undefined);
+});
+
+test("a production repeat requires a newer successful deployment in production", async () => {
+  const target = { ...deployment, environment: "CurateDS / production", payload: { environmentId: "prod-id" } };
+  const prod = { ...newer, environment: target.environment, payload: target.payload };
+  assert.deepEqual(await classify({ target, deployments: [prod] }), prod);
+  assert.equal(await classify({ target, deployments: [newer] }), undefined);
 });
