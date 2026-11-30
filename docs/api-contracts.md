@@ -53,24 +53,6 @@ Current problem types and codes:
 - `409 Conflict`: uniqueness or conflicting state
 - `500 Internal Server Error`: unexpected failure
 
-## Future Pagination Contract
+## Pagination and web contracts
 
-When collection item listing is refactored for scalable querying, paged endpoints should return a dedicated paged DTO instead of an all-purpose envelope.
-
-Suggested shape:
-
-```json
-{
-  "items": [],
-  "page": 1,
-  "pageSize": 25,
-  "totalCount": 0
-}
-```
-
-## Decision Summary
-
-- do standardize error contracts strongly
-- do not add a universal success envelope right now
-- add shared response helpers where it reduces duplication
-- introduce dedicated paged DTOs when list endpoints become paginated
+Item listing returns a paged response with items, current page, page size and total count. The web consumes an OpenAPI subset for the operations it calls. Update the snapshot, generated types and runtime schemas together when those contracts change. [Contract generation](../apps/web/README.md#api-contract-generation)

@@ -30,8 +30,7 @@ public sealed class MinioMediaStorageServiceTests
             Endpoint = endpoint,
             AccessKey = "test-access-key",
             SecretKey = "test-secret-key",
-            BucketName = "test-bucket",
-            EnablePublicReadPolicy = true
+            BucketName = "test-bucket"
         });
         return new MinioMediaStorageService(options, new FakeHostEnvironment { EnvironmentName = environment });
     }

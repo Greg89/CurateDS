@@ -42,7 +42,7 @@ public sealed class LocalMediaAcceptanceTests
             {
                 ["Storage:Endpoint"] = endpoint,
                 ["Storage:AccessKey"] = "curateds-local", ["Storage:SecretKey"] = "curateds-local-development-only",
-                ["Storage:BucketName"] = bucket, ["Storage:EnablePublicReadPolicy"] = "false",
+                ["Storage:BucketName"] = bucket,
                 ["Storage:EnforcePrivateReadPolicy"] = "true", ["Publication:Enabled"] = "true"
             })));
 

@@ -20,5 +20,6 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <None Include="../../apps/web/src/lib/generated/collections.openapi.json" Link="collections.openapi.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
