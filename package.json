@@ -16,7 +16,6 @@
   "overrides": {
     "postcss": "8.5.25",
     "nanoid": "^3.3.18",
-    "undici": "7.29.1",
-    "vite": "^8.1.0"
+    "vite": "^8.1.6"
   }
 }

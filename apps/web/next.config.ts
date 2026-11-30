@@ -5,6 +5,8 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),
   outputFileTracingIncludes: {
+    // Sharp's Windows addon loads libvips DLLs at runtime to rasterize showcase cards.
+    "/*": ["../../node_modules/@img/sharp-win32-*/lib/*.dll"],
     "/showcase/**": ["./assets/fonts/**/*"],
     "/api/collections/**": ["./assets/fonts/**/*"],
   },
