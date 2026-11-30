@@ -44,7 +44,9 @@ Railway deploys beta from `develop` and production from `main`. Each environment
 
 Configure the web with `APP_BASE_URL`, `API_BASE_URL`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET` and `AUTH0_AUDIENCE`. Use the exact web origin for each environment and register its `/auth/callback` and logout origin in Auth0. The API takes `Auth0__Domain`, `Auth0__Audience`, `ConnectionStrings__CatalogDb`, `Cors__AllowedOrigins__0` and optional `Serilog__SeqUrl`. Keep private media and publication settings aligned with the [publication acceptance checklist](docs/publication-acceptance.md).
 
-After a successful Railway beta deployment, the GitHub smoke job checks the live web SHA before and after its read-only suite. You can also run the checker against a known deployment.
+After a successful Railway beta deployment, the GitHub smoke job checks the live web SHA before and after its read-only suite. For a repeated Railway success, the workflow skips the suite only when GitHub’s deployment history confirms a newer successful beta deployment matching the live SHA. The job summary records both deployments. Fresh attempts, unconfirmed mismatches and manual runs use the normal checker.
+
+You can also run the checker against a known deployment.
 
 ```sh
 node apps/web/scripts/check-deployment.mjs --origin https://YOUR-WEB-ORIGIN --expected-commit FULL_GIT_SHA
