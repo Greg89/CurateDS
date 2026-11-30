@@ -16,8 +16,7 @@ public sealed class CollectionApiFactory : WebApplicationFactory<Program>
             configurationBuilder.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Testing:UseInMemoryDatabase"] = "true",
-                ["Testing:DatabaseName"] = $"curateds-api-tests-{Guid.NewGuid()}",
-                ["Storage:EnablePublicReadPolicy"] = "false"
+                ["Testing:DatabaseName"] = $"curateds-api-tests-{Guid.NewGuid()}"
             });
         });
         builder.ConfigureServices(services =>

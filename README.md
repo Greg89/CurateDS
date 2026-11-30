@@ -1,138 +1,53 @@
 # CurateDS
 
-A web-first, hobby-agnostic catalog platform for curating personal collections.
+CurateDS is a personal collection catalog. Organize items with custom fields, tags, locations, images and saved views. Explore collection activity in Insights and arrange a private showcase. Public editions require an explicit publishing rollout.
 
-Organise anything - books, vinyl, board games, tools - with custom attributes, tags, locations, and saved views. V2 is focused on a cleaner API and web experience before any additional clients are introduced.
+## Repository
 
-## Features
+| Path | Contents |
+| --- | --- |
+| `apps/web` | Next.js web app, deployment image, Vitest and Playwright suites |
+| `apps/api` | ASP.NET Core API and service configuration |
+| `packages/domain`, `packages/application`, `packages/infrastructure` | Catalog model, use cases, EF Core/PostgreSQL and object storage |
+| `tests` | .NET domain, application, infrastructure and API tests |
+| `tools/local-storage` | Optional local MinIO environment |
 
-- **Multiple collections** - create separate catalogs for different hobbies or categories
-- **Custom attribute definitions** - define typed fields (text, number, date, boolean, enum) per collection
-- **Tags & locations** - organise items with reusable tags and physical locations
-- **Filtering & search** - filter by search text, location, tags, or custom attribute values
-- **Sorting & paging** - sort by name, quantity, created date, or last updated
-- **Saved views** - persist a combination of filters and sort options per collection
-- **Item detail & history** - view structured item detail and an activity event log
-- **Secure by default** - Auth0 JWT authentication on every API endpoint
+Start with the [architecture review](docs/architecture.md) for service boundaries and known gaps, or the [web guide](apps/web/README.md) for routes, Auth0 and contract generation.
 
-## Tech Stack
+## Run locally
 
-| Layer | Technology |
-|---|---|
-| API | .NET 10, ASP.NET Core minimal APIs |
-| ORM | EF Core + Npgsql (PostgreSQL) |
-| Frontend | Next.js App Router, React 19, TypeScript, TanStack Query |
-| Auth | Auth0 |
-| Logging | Serilog -> console + Seq |
-| Storage | S3-compatible object storage |
-| Hosting | Railway (beta from `develop`, production from `main`) |
+Use Node 24.15 or newer within Node 24, the .NET SDK selected by `global.json`, and Docker Desktop.
 
-## Repository Structure
-
-```
-apps/
-  api/          ASP.NET Core API
-  web/          Web deployment Dockerfile and legacy reference source
-  web-v2/       Primary Next.js web application
-packages/
-  domain/       Domain model and business rules
-  application/  Use cases and service contracts
-  infrastructure/  EF Core, PostgreSQL, storage, and logging adapters
-tests/
-  Domain.UnitTests/
-  Application.UnitTests/
-  Infrastructure.IntegrationTests/
-  Api.IntegrationTests/
-  Web.UnitTests/
-  EndToEndTests/
+```sh
+npm ci --ignore-scripts
+npm run setup:local --workspace @curateds/web
 ```
 
-## V2 Direction
+Fill in the Regular Web Application settings in `apps/web/.env.local`. When updating an existing checkout, move your ignored `apps/web-v2/.env.local` into the new workspace first. If `apps/web/.env.local` already exists, reconcile the settings locally and keep the correct cookie secret. The setup command preserves existing files.
 
-CurateDS V2 keeps the existing core use case: a flexible personal catalog for real collections. The rewrite work should preserve useful backend/domain lessons while trimming unused surfaces and rebuilding the product experience around API and web only.
+Run `docker compose up --build` to start the web on port 3000, the API on 8080, PostgreSQL on 5432 and Seq on 8081. For a standalone web dev server, use `npm run dev:web` on port 3001. Register the callback and logout origins for the mode you use. [Local media storage](tools/local-storage/README.md)
 
-Current V2 boundaries:
+## Verify
 
-- keep the .NET API, application, domain, and infrastructure projects as the backend foundation
-- keep the React web app as the primary user experience
-- remove inactive client surfaces and planning docs until the web product is strong enough to justify another app
-- keep CI focused on backend and frontend checks
-- avoid adding coverage, dependency-bot, or static-analysis services until they are worth their maintenance cost
-
-### V2 foundation workspace
-
-The primary Next.js application is in [`apps/web-v2`](apps/web-v2/README.md). The existing `apps/web/Dockerfile` deploys it to the existing web service; the Vite source is retained only as a regression reference. Beta replaces the original client in place, with one web service and the same domain. Run `npm run dev:web-v2` on Node 24.15+ for port 3001. See the [beta cutover and acceptance plan](docs/refactor/20-v2-beta-cutover.md) for runtime Auth0 configuration, hosted checks, and rollback.
-
-## Local Development
-
-Requires Docker Desktop. First run `npm ci --ignore-scripts` and `npm run setup:local --workspace @curateds/web-v2`, then fill in the Regular Web Application settings in `apps/web-v2/.env.local`. Compose uses those server credentials but overrides the web origin to `http://localhost:3000` and the API to its internal service address. Register `http://localhost:3000/auth/callback` and the matching logout origin in Auth0 for Docker; the standalone dev server continues to use port 3001.
-
-```bash
-docker compose up --build
-```
-
-| Service | URL |
-|---|---|
-| Web app | http://localhost:3000 |
-| API | http://localhost:8080 |
-| API health | http://localhost:8080/health |
-| Seq (logs) | http://localhost:8081 |
-
-The compose stack mirrors the Railway deployment shape - one Postgres service, one API service, one web service, and one Seq log aggregator. Configuration is environment-variable driven so local and hosted setups stay aligned.
-
-## Running Tests
-
-```bash
-# Backend (all projects)
+```sh
 dotnet test CurateDS.sln
-
-# Frontend unit tests
 npm run test:web
-
-# Frontend unit tests (watch mode)
-npm run test:web:watch
-
-# Production browser fixtures (build first; no application data is changed)
+npm run build:web
 npm run test:e2e
 ```
 
-## Environment Variables
+`npm run verify` runs the backend tests, web build and unit tests. Install Chromium with `npx playwright install chromium` before the first local browser run. CI runs the desktop and mobile browser suite against the exact web deployment image and uploads traces on failure. The required PR checks are `backend` and `frontend`.
 
-### API
+## Deploy and check
 
-| Variable | Description |
-|---|---|
-| `Auth0__Domain` | Auth0 tenant domain |
-| `Auth0__Audience` | Auth0 API identifier |
-| `ConnectionStrings__CatalogDb` | PostgreSQL connection string |
-| `Cors__AllowedOrigins__0` | Allowed CORS origin (web app URL) |
-| `Serilog__SeqUrl` | Optional Seq ingestion endpoint |
+Railway deploys beta from `develop` and production from `main`. Each environment uses its existing web service and API. Build the web from repository-root context with `apps/web/Dockerfile` and `/apps/web/railway.toml`. The API uses `apps/api/Dockerfile`. Web watch paths cover `/apps/web/**`, `/package.json`, `/package-lock.json` and Railway configuration. Both services expose `/health`.
 
-### Web (server runtime)
+Configure the web with `APP_BASE_URL`, `API_BASE_URL`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET` and `AUTH0_AUDIENCE`. Use the exact web origin for each environment and register its `/auth/callback` and logout origin in Auth0. The API takes `Auth0__Domain`, `Auth0__Audience`, `ConnectionStrings__CatalogDb`, `Cors__AllowedOrigins__0` and optional `Serilog__SeqUrl`. Keep private media and publication settings aligned with the [publication acceptance checklist](docs/publication-acceptance.md).
 
-| Variable | Description |
-|---|---|
-| `APP_BASE_URL` | Exact beta HTTPS origin; canonical URLs and Auth0 callback origin |
-| `API_BASE_URL` | API origin reachable by the web server |
-| `AUTH0_DOMAIN` | Auth0 tenant |
-| `AUTH0_CLIENT_ID` | Regular Web Application client ID |
-| `AUTH0_CLIENT_SECRET` | Its client secret |
-| `AUTH0_SECRET` | Stable 64-character hexadecimal session secret |
-| `AUTH0_AUDIENCE` | Existing API identifier |
+After a successful Railway beta deployment, the GitHub smoke job checks the live web SHA before and after its read-only suite. You can also run the checker against a known deployment.
 
-These are server-only variables. Old `VITE_*` values no longer configure the deployed web app. Use `/health` for readiness and `/apps/web/railway.toml` on the existing web service. See the cutover plan before pushing the replacement to beta.
+```sh
+node apps/web/scripts/check-deployment.mjs --origin https://YOUR-WEB-ORIGIN --expected-commit FULL_GIT_SHA
+```
 
-## CI / CD
-
-GitHub Actions runs two required checks on every PR - `backend` and `frontend`. Both must pass before a branch can be merged. Frontend checks build/test V2 and the legacy reference, then exercise V2 desktop/mobile flows against the deployment Docker image. Railway is configured to wait for CI before deploying; verify that setting on beta during cutover.
-
-- PRs into `develop` -> deploy to **beta** on Railway after CI passes
-- PRs into `main` -> deploy to **production** on Railway after CI passes
-
-## Contributing
-
-1. Branch from `develop`: `feature/<short-description>`
-2. Follow the TDD workflow - write the failing test first
-3. Ensure `dotnet test CurateDS.sln` and `npm run test:web` are green
-4. Open a PR into `develop`; CI must pass before merge
-5. Keep V2 changes scoped to the API and web foundation unless the product direction changes deliberately
+Work on a feature branch from `develop` and open a draft PR for review. [Agent workflow](AGENTS.md)

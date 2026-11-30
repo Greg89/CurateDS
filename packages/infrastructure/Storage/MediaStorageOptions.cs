@@ -11,14 +11,6 @@ public sealed class MediaStorageOptions
     public string SecretKey { get; init; } = string.Empty;
     public string BucketName { get; init; } = string.Empty;
 
-    /// <summary>
-    /// When true, applies an anonymous s3:GetObject policy to the bucket at startup,
-    /// making all objects publicly readable via their URL. This legacy opt-in is only for staged rollout;
-    /// false alone does not remove an existing policy. Prefer EnforcePrivateReadPolicy after updating clients.
-    /// </summary>
-    public bool EnablePublicReadPolicy { get; init; } = false;
-
-    /// <summary>Explicit rollout switch: removes any existing bucket policy. Overrides EnablePublicReadPolicy.
-    /// Startup fails if private-policy enforcement fails. Deploy both clients' authenticated reads first.</summary>
+    /// <summary>Remove the dedicated bucket's policy at startup. Startup fails if removal fails.</summary>
     public bool EnforcePrivateReadPolicy { get; init; }
 }

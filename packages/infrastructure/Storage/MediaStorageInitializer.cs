@@ -69,34 +69,10 @@ public sealed class MediaStorageInitializer : IHostedService
                 return;
             }
 
-            var policy = $$"""
-                {
-                  "Version": "2012-10-17",
-                  "Statement": [
-                    {
-                      "Effect": "Allow",
-                      "Principal": { "AWS": ["*"] },
-                      "Action": ["s3:GetObject"],
-                      "Resource": ["arn:aws:s3:::{{_options.BucketName}}/*"]
-                    }
-                  ]
-                }
-                """;
-
             if (_options.EnforcePrivateReadPolicy)
             {
                 await client.DeleteBucketPolicyAsync(new DeleteBucketPolicyRequest { BucketName = _options.BucketName }, cancellationToken);
                 _logger.LogInformation("Media bucket '{Bucket}' anonymous policy removed.", _options.BucketName);
-            }
-            else if (_options.EnablePublicReadPolicy)
-            {
-                await client.PutBucketPolicyAsync(new PutBucketPolicyRequest
-                {
-                    BucketName = _options.BucketName,
-                    Policy = policy
-                }, cancellationToken);
-
-                _logger.LogInformation("Media storage bucket '{Bucket}' policy configured.", _options.BucketName);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
