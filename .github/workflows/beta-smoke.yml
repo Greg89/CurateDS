@@ -24,6 +24,12 @@ permissions:
   contents: read
   deployments: read
   statuses: read
+  actions: read
+
+# The next notification can inspect the previous workflow's completed job and step results.
+concurrency:
+  group: deployment-smoke-${{ github.event.deployment.id || github.run_id }}
+  queue: max
 
 jobs:
   smoke:
@@ -37,9 +43,6 @@ jobs:
         (github.event.deployment.environment == 'CurateDS / production' &&
          github.event.deployment.payload.environmentId == '1af4d01b-2ac1-45e3-8324-4f9f38df380e')))
     name: Read-only deployment check
-    concurrency:
-      group: deployment-smoke-${{ github.event.deployment.id || github.run_id }}
-      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -59,6 +62,7 @@ jobs:
           package-manager-cache: false
 
       - name: Select live environment
+        id: target
         shell: bash
         run: |
           case "$TARGET" in
@@ -76,6 +80,7 @@ jobs:
               exit 1
             fi
           fi
+          echo "step_name=Check $TARGET live deployment" >> "$GITHUB_OUTPUT"
           echo "DEPLOYMENT_ORIGIN=$origin" >> "$GITHUB_ENV"
           echo "DEPLOYMENT_API_ORIGIN=$api_origin" >> "$GITHUB_ENV"
           {
@@ -86,15 +91,15 @@ jobs:
             [[ -z "$EXPECTED_COMMIT" ]] || echo "Expected commit: \`$EXPECTED_COMMIT\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Identify deployed Railway services and superseded notifications
+      - name: Identify deployed services and previous smoke results
         if: github.event_name == 'deployment_status'
         id: notification
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/deployment-smoke-event.mjs
 
-      - name: Check live deployment
-        if: steps.notification.outputs.superseded != 'true'
+      - name: ${{ steps.notification.outputs.step_name || steps.target.outputs.step_name }}
+        if: steps.notification.outputs.skip != 'true'
         env:
           DEPLOYED_SERVICES: ${{ steps.notification.outputs.services }}
         shell: bash
