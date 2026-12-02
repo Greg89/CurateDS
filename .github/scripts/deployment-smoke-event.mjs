@@ -4,7 +4,37 @@ import { pathToFileURL } from "node:url";
 
 const railway = "railway-app[bot]";
 
-export async function supersedingDeployment(event, { api, liveCommit }) {
+const project = "https://railway.com/project/eda7c331-a1a5-4885-90ec-6b11f2d25e83/service/";
+const serviceIds = { web: "c64c67c4-b8af-4bac-86b8-14bb20fcb50a", api: "bf5c2ea4-e057-4b48-8ae9-48013312399d" };
+const watchPathSkip = "No deployment needed - watched paths not modified";
+
+export function deploymentServices(deployment, notification, statuses, attempts) {
+  const deployed = [];
+  for (const [service, id] of Object.entries(serviceIds)) {
+    const target = project + id;
+    // GitHub returns newest first. Ignore statuses written after the event, including replays.
+    const record = statuses.find(status => {
+      if (status.creator?.login !== railway || status.created_at > notification.created_at) return false;
+      const url = URL.parse(status.target_url);
+      if (!url || url.origin + url.pathname !== target) return false;
+      if (url.searchParams.get("environmentId") === deployment.payload.environmentId)
+        return status.created_at >= deployment.created_at;
+      // Railway's watch-path skip has no environment ID and can precede deployment creation by seconds.
+      if (url.href !== target || status.description !== watchPathSkip) return false;
+      const contemporaries = attempts.filter(attempt => attempt.creator?.login === railway &&
+        Math.abs(Date.parse(attempt.created_at) - Date.parse(status.created_at)) <= 60_000);
+      return contemporaries.length === 1 && contemporaries[0].id === deployment.id;
+    });
+    if (record?.state !== "success") throw new Error(`Missing successful Railway evidence for ${service}.`);
+    if (record.description === watchPathSkip && record.target_url === target) continue;
+    if (!new URL(record.target_url).searchParams.get("id")) throw new Error(`Missing Railway deployment ID for ${service}.`);
+    deployed.push(service);
+  }
+  if (!deployed.length) throw new Error("No services deployed for this success notification.");
+  return deployed;
+}
+
+export async function supersedingDeployment(event, { api, liveCommit, services = ["web"] }) {
   const { deployment, deployment_status: notification } = event;
   const history = await api(`deployments/${deployment.id}/statuses?per_page=100`);
   // GitHub returns newest first. Anchor at this event, even during a replay.
@@ -13,7 +43,13 @@ export async function supersedingDeployment(event, { api, liveCommit }) {
   const previous = history[index + 1];
   if (previous?.state !== "success" || previous.creator.login !== railway) return;
 
-  const sha = await liveCommit();
+  for (const service of services) {
+    const newer = await successfulReplacement(deployment, notification, previous, await liveCommit(service), api);
+    if (newer) return newer;
+  }
+}
+
+async function successfulReplacement(deployment, notification, previous, sha, api) {
   if (!/^[a-f0-9]{40}$/.test(sha ?? "") || sha === deployment.sha) return;
   const query = new URLSearchParams({ sha, environment: deployment.environment, per_page: "100" });
   const candidates = await api(`deployments?${query}`);
@@ -35,16 +71,27 @@ export async function supersedingDeployment(event, { api, liveCommit }) {
 
 async function classifyEvent() {
   const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
+  const api = path => JSON.parse(execFileSync("gh", [
+    "api", "--paginate", "--slurp", `repos/${process.env.GITHUB_REPOSITORY}/${path}`,
+  ], { encoding: "utf8", timeout: 20000 })).flat();
+  const { deployment, deployment_status: notification } = event;
+  const services = deploymentServices(deployment, notification,
+    api(`commits/${deployment.sha}/statuses?per_page=100`),
+    api(`deployments?sha=${deployment.sha}&per_page=100`));
+  const selection = `Railway deployed: ${services.join(", ")}. Expected commit: ${deployment.sha}.`;
+  console.log(selection);
+  await appendFile(process.env.GITHUB_STEP_SUMMARY, selection + "\n");
+  await appendFile(process.env.GITHUB_OUTPUT, `services=${services.length === 2 ? "both" : services[0]}\n`);
   let newer;
   try {
     newer = await supersedingDeployment(event, {
-      api: (path) => JSON.parse(execFileSync("gh", [
-        "api", `repos/${process.env.GITHUB_REPOSITORY}/${path}`,
-      ], { encoding: "utf8", timeout: 15000 })),
-      liveCommit: async () => {
-        const response = await fetch(new URL("/health", process.env.DEPLOYMENT_ORIGIN), {
-          method: "HEAD", redirect: "error", signal: AbortSignal.timeout(10000),
+      api, services,
+      liveCommit: async service => {
+        const origin = service === "api" ? process.env.DEPLOYMENT_API_ORIGIN : process.env.DEPLOYMENT_ORIGIN;
+        const response = await fetch(new URL("/health", origin), {
+          redirect: "error", signal: AbortSignal.timeout(10000),
         });
+        await response.body?.cancel();
         return response.ok ? response.headers.get("x-curateds-commit") : null;
       },
     });
@@ -52,8 +99,7 @@ async function classifyEvent() {
     console.warn("Could not confirm a superseded notification. Running the strict smoke check.");
   }
   if (newer) {
-    const { deployment, deployment_status: status } = event;
-    const message = `Smoke skipped for repeated Railway status ${status.id} on deployment ${deployment.id} (${deployment.sha}). ${deployment.environment} serves newer successful deployment ${newer.id} (${newer.sha}).`;
+    const message = `Smoke skipped for repeated Railway status ${notification.id} on deployment ${deployment.id} (${deployment.sha}). ${deployment.environment} serves newer successful deployment ${newer.id} (${newer.sha}).`;
     console.log(message);
     await appendFile(process.env.GITHUB_STEP_SUMMARY, message + "\n");
     await appendFile(process.env.GITHUB_OUTPUT, "superseded=true\n");

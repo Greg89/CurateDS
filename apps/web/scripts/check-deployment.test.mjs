@@ -11,7 +11,7 @@ function healthy(commit = sha) {
   });
 }
 
-function fixture(health, options = {}) {
+function fixture(health, options = {}, apiCommit = () => old) {
   const paths = [];
   const logs = [];
   const waits = [];
@@ -27,6 +27,11 @@ function fixture(health, options = {}) {
     expectedCommit: sha, waitForReady: true,
     fetcher: async (url) => {
       const path = new URL(url).pathname;
+      if (new URL(url).origin === "https://api.test.invalid") {
+        paths.push("api:" + path);
+        const commit = apiCommit();
+        return new Response("Healthy", { headers: commit ? { "X-CurateDS-Commit": commit } : {} });
+      }
       paths.push(path);
       if (path === "/health") return health();
       if (path.startsWith("/showcase/")) return new Response("", {
@@ -90,4 +95,37 @@ test("a functional failure and a SHA change after smoke never retry", async () =
   await assert.rejects(changed.run, /commit/i);
   assert.deepEqual(changed.waits, []);
   assert.equal(changed.paths.filter((path) => path === "/health").length, 2);
+});
+
+test("only the selected services must serve their independently expected SHA on both sides of the suite", async () => {
+  for (const [web, api] of [[true, false], [false, true], [true, true]]) {
+    const f = fixture(() => healthy(web ? sha : old), {
+      expectedCommit: web ? sha : undefined,
+      expectedApiCommit: api ? sha : undefined,
+      apiOrigin: "https://api.test.invalid",
+    }, () => sha);
+    await f.run();
+    assert.equal(f.paths.filter(path => path === "/health").length, 2);
+    assert.equal(f.paths.filter(path => path === "api:/health").length, api ? 2 : 0);
+    assert.equal(f.logs.filter(line => line.startsWith("API deployment commit")).length, api ? 2 : 0);
+  }
+});
+test("API-only checks reject missing or wrong API SHA and detect a mid-suite API switch", async () => {
+  for (const commits of [[null], [sha], [old, sha]]) {
+    const reads = [...commits];
+    const f = fixture(() => healthy(old), { expectedCommit: undefined, expectedApiCommit: old,
+      apiOrigin: "https://api.test.invalid", waitForReady: false }, () => reads.shift());
+    await assert.rejects(f.run, /API.*commit/i);
+    assert.deepEqual(reads, []);
+    assert.deepEqual(f.waits, []);
+  }
+});
+
+test("combined deploys fail if only the API changes after the web routes pass", async () => {
+  const revisions = [sha, old];
+  const f = fixture(healthy, { apiOrigin: "https://api.test.invalid", expectedApiCommit: sha },
+    () => revisions.shift());
+  await assert.rejects(f.run, /API deployment commit/);
+  assert.equal(f.paths.at(-1), "api:/health");
+  assert.deepEqual(f.waits, []);
 });

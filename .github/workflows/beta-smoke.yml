@@ -9,8 +9,13 @@ on:
         type: choice
         options: [beta, production]
         default: beta
+      services:
+        description: Services expected at the supplied SHA (manual runs)
+        type: choice
+        options: [web, api, both]
+        default: web
       expected_commit:
-        description: Full deployed Git SHA (required for production)
+        description: Full Git SHA (required for production or API verification)
         type: string
         required: false
   deployment_status:
@@ -18,6 +23,7 @@ on:
 permissions:
   contents: read
   deployments: read
+  statuses: read
 
 jobs:
   smoke:
@@ -39,6 +45,7 @@ jobs:
     env:
       TARGET: ${{ github.event.deployment.environment == 'CurateDS / production' && 'production' || inputs.target || 'beta' }}
       EXPECTED_COMMIT: ${{ github.event.deployment.sha || inputs.expected_commit }}
+      MANUAL_SERVICES: ${{ inputs.services || 'web' }}
       DEPLOYMENT_ID: ${{ github.event.deployment.id }}
 
     steps:
@@ -55,26 +62,31 @@ jobs:
         shell: bash
         run: |
           case "$TARGET" in
-            beta) origin=https://curateds-client-beta.up.railway.app ;;
-            production) origin=https://curateds-client-production.up.railway.app ;;
+            beta)
+              origin=https://curateds-client-beta.up.railway.app
+              api_origin=https://curateds-server-beta.up.railway.app ;;
+            production)
+              origin=https://curateds-client-production.up.railway.app
+              api_origin=https://curateds-production.up.railway.app ;;
             *) echo "Unknown smoke target" >&2; exit 1 ;;
           esac
-          if [[ "$TARGET" == production || "$GITHUB_EVENT_NAME" == deployment_status || -n "$EXPECTED_COMMIT" ]]; then
+          if [[ "$TARGET" == production || "$GITHUB_EVENT_NAME" == deployment_status || "$MANUAL_SERVICES" != web || -n "$EXPECTED_COMMIT" ]]; then
             if [[ ! "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
               echo "A full lowercase expected deployment SHA is required." >&2
               exit 1
             fi
           fi
           echo "DEPLOYMENT_ORIGIN=$origin" >> "$GITHUB_ENV"
+          echo "DEPLOYMENT_API_ORIGIN=$api_origin" >> "$GITHUB_ENV"
           {
             echo "### $TARGET deployment smoke"
             echo
-            echo "Target: \`$origin\`"
+            echo "Web: \`$origin\` · API: \`$api_origin\`"
             [[ -z "$DEPLOYMENT_ID" ]] || echo "GitHub deployment ID: $DEPLOYMENT_ID"
             [[ -z "$EXPECTED_COMMIT" ]] || echo "Expected commit: \`$EXPECTED_COMMIT\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Identify a superseded Railway notification
+      - name: Identify deployed Railway services and superseded notifications
         if: github.event_name == 'deployment_status'
         id: notification
         env:
@@ -83,10 +95,19 @@ jobs:
 
       - name: Check live deployment
         if: steps.notification.outputs.superseded != 'true'
+        env:
+          DEPLOYED_SERVICES: ${{ steps.notification.outputs.services }}
         shell: bash
         run: |
           args=(--origin "$DEPLOYMENT_ORIGIN")
-          if [[ -n "$EXPECTED_COMMIT" ]]; then args+=(--expected-commit "$EXPECTED_COMMIT"); fi
+          services=$MANUAL_SERVICES
+          if [[ "$GITHUB_EVENT_NAME" == deployment_status ]]; then services=$DEPLOYED_SERVICES; fi
+          case "$services" in
+            web) if [[ -n "$EXPECTED_COMMIT" ]]; then args+=(--expected-commit "$EXPECTED_COMMIT"); fi ;;
+            api) args+=(--api-origin "$DEPLOYMENT_API_ORIGIN" --expected-api-commit "${EXPECTED_COMMIT:?}") ;;
+            both) args+=(--expected-commit "${EXPECTED_COMMIT:?}" --api-origin "$DEPLOYMENT_API_ORIGIN" --expected-api-commit "$EXPECTED_COMMIT") ;;
+            *) echo "Unknown deployed services" >&2; exit 1 ;;
+          esac
           if [[ "$TARGET" == production ]]; then args+=(--wait-for-ready); fi
           echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
           status=0
