@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { appendFile, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -8,8 +9,8 @@ const project = "https://railway.com/project/eda7c331-a1a5-4885-90ec-6b11f2d25e8
 const serviceIds = { web: "c64c67c4-b8af-4bac-86b8-14bb20fcb50a", api: "bf5c2ea4-e057-4b48-8ae9-48013312399d" };
 const watchPathSkip = "No deployment needed - watched paths not modified";
 
-export function deploymentServices(deployment, notification, statuses, attempts) {
-  const deployed = [];
+export function deploymentInstances(deployment, notification, statuses, attempts) {
+  const deployed = {};
   for (const [service, id] of Object.entries(serviceIds)) {
     const target = project + id;
     // GitHub returns newest first. Ignore statuses written after the event, including replays.
@@ -27,16 +28,47 @@ export function deploymentServices(deployment, notification, statuses, attempts)
     });
     if (record?.state !== "success") throw new Error(`Missing successful Railway evidence for ${service}.`);
     if (record.description === watchPathSkip && record.target_url === target) continue;
-    if (!new URL(record.target_url).searchParams.get("id")) throw new Error(`Missing Railway deployment ID for ${service}.`);
-    deployed.push(service);
+    const instance = new URL(record.target_url).searchParams.get("id");
+    if (!instance) throw new Error(`Missing Railway deployment ID for ${service}.`);
+    deployed[service] = instance;
   }
-  if (!deployed.length) throw new Error("No services deployed for this success notification.");
+  if (!Object.keys(deployed).length) throw new Error("No services deployed for this success notification.");
   return deployed;
 }
 
-export async function supersedingDeployment(event, { api, liveCommit, services = ["web"] }) {
+// GitHub records step names and conclusions together. Give the actual smoke step a
+// stable identity across success notifications for the same Railway attempt.
+export function smokeStepName(deployment, notification, history, instances) {
+  const index = history.findIndex(status => status.id === notification.id);
+  if (index < 0) return;
+  let first = history[index];
+  for (const status of history.slice(index + 1)) {
+    if (status.state !== "success" || status.creator?.login !== railway) break;
+    first = status;
+  }
+  const identity = [deployment.payload.environmentId, deployment.id, deployment.sha,
+    first.id, instances.web ?? null, instances.api ?? null];
+  const digest = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+  return `Check live deployment (${digest})`;
+}
+
+export async function previousSmokeRun(deployment, name, currentRunId, api) {
+  const query = new URLSearchParams({ event: "deployment_status", head_sha: deployment.sha,
+    created: `>=${deployment.created_at}`, per_page: "100" });
+  const pages = await api(`actions/workflows/beta-smoke.yml/runs?${query}`);
+  for (const run of pages.flatMap(page => page.workflow_runs)) {
+    if (run.id === currentRunId || run.event !== "deployment_status" || run.head_sha !== deployment.sha ||
+        run.status !== "completed" || !["success", "failure"].includes(run.conclusion)) continue;
+    const jobs = await api(`actions/runs/${run.id}/jobs?per_page=100`);
+    if (jobs.flatMap(page => page.jobs).some(job =>
+      job.status === "completed" && job.conclusion === run.conclusion &&
+      job.steps?.some(step => step.name === name && step.conclusion === run.conclusion)
+    )) return run;
+  }
+}
+
+export async function supersedingDeployment(event, { api, history, liveCommit, services = ["web"] }) {
   const { deployment, deployment_status: notification } = event;
-  const history = await api(`deployments/${deployment.id}/statuses?per_page=100`);
   // GitHub returns newest first. Anchor at this event, even during a replay.
   const index = history.findIndex((status) => status.id === notification.id);
   if (index < 0) return;
@@ -75,17 +107,35 @@ async function classifyEvent() {
     "api", "--paginate", "--slurp", `repos/${process.env.GITHUB_REPOSITORY}/${path}`,
   ], { encoding: "utf8", timeout: 20000 })).flat();
   const { deployment, deployment_status: notification } = event;
-  const services = deploymentServices(deployment, notification,
+  const instances = deploymentInstances(deployment, notification,
     api(`commits/${deployment.sha}/statuses?per_page=100`),
     api(`deployments?sha=${deployment.sha}&per_page=100`));
+  const services = Object.keys(instances);
   const selection = `Railway deployed: ${services.join(", ")}. Expected commit: ${deployment.sha}.`;
   console.log(selection);
   await appendFile(process.env.GITHUB_STEP_SUMMARY, selection + "\n");
   await appendFile(process.env.GITHUB_OUTPUT, `services=${services.length === 2 ? "both" : services[0]}\n`);
+  let history;
+  try {
+    history = api(`deployments/${deployment.id}/statuses?per_page=100`);
+  } catch {
+    console.warn("Deployment status history is unavailable. Running the strict smoke check.");
+    return;
+  }
+  const stepName = smokeStepName(deployment, notification, history, instances);
+  if (stepName) await appendFile(process.env.GITHUB_OUTPUT, `step_name=${stepName}\n`);
+  let prior;
+  if (stepName && process.env.GITHUB_RUN_ATTEMPT === "1") {
+    try {
+      prior = await previousSmokeRun(deployment, stepName, Number(process.env.GITHUB_RUN_ID), api);
+    } catch {
+      console.warn("Could not confirm an earlier smoke result for this attempt.");
+    }
+  }
   let newer;
   try {
-    newer = await supersedingDeployment(event, {
-      api, services,
+    if (prior?.conclusion !== "success") newer = await supersedingDeployment(event, {
+      api, history, services,
       liveCommit: async service => {
         const origin = service === "api" ? process.env.DEPLOYMENT_API_ORIGIN : process.env.DEPLOYMENT_ORIGIN;
         const response = await fetch(new URL("/health", origin), {
@@ -102,7 +152,17 @@ async function classifyEvent() {
     const message = `Smoke skipped for repeated Railway status ${notification.id} on deployment ${deployment.id} (${deployment.sha}). ${deployment.environment} serves newer successful deployment ${newer.id} (${newer.sha}).`;
     console.log(message);
     await appendFile(process.env.GITHUB_STEP_SUMMARY, message + "\n");
-    await appendFile(process.env.GITHUB_OUTPUT, "superseded=true\n");
+    await appendFile(process.env.GITHUB_OUTPUT, "skip=true\n");
+    return;
+  }
+  if (prior) {
+    const url = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${prior.id}`;
+    const message = `Repeated Railway success for deployment ${deployment.id}. The live suite already finished with ${prior.conclusion}: ${url}`;
+    console.log(message);
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, message + "\n");
+    if (prior.conclusion === "failure") throw new Error("The earlier smoke check failed. Re-run the workflow to retry.");
+    await appendFile(process.env.GITHUB_OUTPUT, "skip=true\n");
+    return;
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
