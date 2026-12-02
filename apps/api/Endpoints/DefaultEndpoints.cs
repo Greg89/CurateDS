@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+
 namespace CurateDS.Api.Endpoints;
 
 internal static class DefaultEndpoints
@@ -17,7 +19,18 @@ internal static class DefaultEndpoints
             utc = DateTime.UtcNow
         }));
 
-        app.MapHealthChecks("/health");
+        var health = new HealthCheckOptions();
+        var revision = app.Configuration["RAILWAY_GIT_COMMIT_SHA"];
+        if (revision is { Length: 40 } && revision.All(char.IsAsciiHexDigitLower))
+        {
+            var writeHealth = health.ResponseWriter;
+            health.ResponseWriter = (context, report) =>
+            {
+                context.Response.Headers["X-CurateDS-Commit"] = revision;
+                return writeHealth(context, report);
+            };
+        }
+        app.MapHealthChecks("/health", health);
 
         if (app.Environment.IsDevelopment())
         {

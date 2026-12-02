@@ -8,10 +8,7 @@ class TransientFailure extends SmokeFailure {}
 function assert(value, message) {
   if (!value) throw new SmokeFailure(message);
 }
-export async function checkDeployment(
-  value,
-  { fetcher = fetch, log = console.log, expectedCommit, waitForReady = false, sleep = delay } = {},
-) {
+function checkedOrigin(value) {
   const url = new URL(value);
   assert(
     !url.username &&
@@ -24,10 +21,19 @@ export async function checkDeployment(
           ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))),
     "Use an exact HTTPS origin or loopback HTTP.",
   );
-  const origin = url.origin;
-  const get = async (path, label = path) => {
+  return url.origin;
+}
+
+export async function checkDeployment(
+  value,
+  { fetcher = fetch, log = console.log, expectedCommit, apiOrigin, expectedApiCommit, waitForReady = false, sleep = delay } = {},
+) {
+  const origin = checkedOrigin(value);
+  assert(expectedApiCommit === undefined || apiOrigin, "An API origin is required to check the API commit.");
+  const api = expectedApiCommit === undefined ? undefined : checkedOrigin(apiOrigin);
+  const get = async (path, label = path, base = origin) => {
     try {
-      return await fetcher(origin + path, {
+      return await fetcher(base + path, {
         redirect: "manual", signal: AbortSignal.timeout(15000),
       });
     } catch (error) {
@@ -44,18 +50,29 @@ export async function checkDeployment(
     }
   };
   assert(
-    expectedCommit === undefined || /^[a-f0-9]{40}$/.test(expectedCommit),
+    [expectedCommit, expectedApiCommit].every(sha => sha === undefined || /^[a-f0-9]{40}$/.test(sha)),
     "Expected commit must be a full lowercase Git SHA.",
   );
-  const checkHealth = async (phase) => {
-    const response = await get("/health");
+  const healthResponse = async (service, base, phase) => {
+    const response = await get("/health", `${service} /health`, base);
     assert(!response.headers.has("set-cookie"), "Readiness changed an account session.");
     if (response.status !== 200) {
       await response.body?.cancel();
-      const message = `GET /health returned HTTP ${response.status} ${phase}.`;
+      const message = `${service} /health returned HTTP ${response.status} ${phase}.`;
       if ([502, 503, 504].includes(response.status)) throw new TransientFailure(message);
       throw new SmokeFailure(message);
     }
+    return response;
+  };
+  const verifyCommit = (service, response, expected, phase) => {
+    const actual = response.headers.get("x-curateds-commit");
+    const valid = /^[a-f0-9]{40}$/.test(actual ?? "");
+    log(`${service} deployment commit ${phase}: expected ${expected}, observed ${valid ? actual : "missing or invalid"}.`);
+    assert(valid, `${service} /health returned a missing or invalid deployment commit.`);
+    if (actual !== expected) throw new TransientFailure(`${service} deployment commit differs from the expected SHA.`);
+  };
+  const checkHealth = async (phase) => {
+    const response = await healthResponse("Web", origin, phase);
     let payload;
     try {
       payload = await response.json();
@@ -64,12 +81,12 @@ export async function checkDeployment(
       throw new TransientFailure("GET /health response body could not be read.");
     }
     assert(payload?.application === "curateds-web-v2", "GET /health returned an unexpected application.");
-    if (expectedCommit === undefined) return;
-    const actual = response.headers.get("x-curateds-commit");
-    const valid = /^[a-f0-9]{40}$/.test(actual ?? "");
-    log(`Deployment commit ${phase}: expected ${expectedCommit}, observed ${valid ? actual : "missing or invalid"}.`);
-    assert(valid, "GET /health returned a missing or invalid deployment commit.");
-    if (actual !== expectedCommit) throw new TransientFailure("Live deployment commit differs from the expected SHA.");
+    if (expectedCommit !== undefined) verifyCommit("Web", response, expectedCommit, phase);
+    if (api) {
+      const apiHealth = await healthResponse("API", api, phase);
+      await apiHealth.body?.cancel();
+      verifyCommit("API", apiHealth, expectedApiCommit, phase);
+    }
   };
 
   const attempts = waitForReady ? 6 : 1;
@@ -154,7 +171,7 @@ export async function checkDeployment(
   );
   await css.body?.cancel();
   log("PASS: public error boundary and stylesheet.");
-  if (expectedCommit !== undefined) {
+  if (expectedCommit !== undefined || expectedApiCommit !== undefined) {
     await checkHealth("after smoke");
   }
   log(
@@ -169,10 +186,12 @@ if (
     const { values } = parseArgs({
       options: {
         origin: { type: "string" }, "expected-commit": { type: "string" },
+        "api-origin": { type: "string" }, "expected-api-commit": { type: "string" },
         "wait-for-ready": { type: "boolean", default: false },
       },
     });
     await checkDeployment(values.origin, {
+      apiOrigin: values["api-origin"], expectedApiCommit: values["expected-api-commit"],
       expectedCommit: values["expected-commit"], waitForReady: values["wait-for-ready"],
     });
   } catch (error) {
