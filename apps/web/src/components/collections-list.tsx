@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { collectionQueryKey, fetchCollections } from "@/lib/collections";
 import { CollectionFailure, CollectionLoading } from "./collection-states";
 import { CollectionCover } from "./collection-cover";
 
-export function CollectionsList() {
+export function CollectionsList({ afterSignIn = false }: { afterSignIn?: boolean }) {
   const query = useQuery({
     queryKey: collectionQueryKey,
     queryFn: fetchCollections,
@@ -18,12 +19,14 @@ export function CollectionsList() {
         retry={() => void query.refetch()}
       />
     );
+  if (afterSignIn) {
+    const [collection] = query.data;
+    redirect(query.data.length === 1 ? `/collections/${collection.id}` : "/collections");
+  }
   return (
-    <section className="collections-page">
-      <header className="page-heading">
-        <span className="eyebrow">Your personal archive</span>
-        <h1>Things worth keeping.</h1>
-        <p>Every collection has a story. Pick one to step inside.</p>
+    <section className="collection-picker">
+      <header className="picker-heading">
+        <h1>Your collections</h1>
         {query.data.length > 0 && (
           <Link className="button" href="/collections/new">
             New collection
@@ -44,33 +47,32 @@ export function CollectionsList() {
           </Link>
         </div>
       ) : (
-        <div className="collection-grid">
+        <ul className="collection-grid" role="list">
           {query.data.map((collection) => (
-            <Link
-              className="collection-card"
-              href={`/collections/${collection.id}`}
-              key={collection.id}
-              data-color={collection.color || "forest"}
-            >
-              <CollectionCover
-                key={collection.coverImageUrl}
-                url={collection.coverImageUrl}
-                name={collection.name}
-              />
-              <div className="card-caption">
-                <div>
-                  <span className="eyebrow">
-                    {collection.category || "Personal collection"}
+            <li key={collection.id}>
+              <Link
+                className="collection-card"
+                href={`/collections/${collection.id}`}
+                data-color={collection.color || "forest"}
+              >
+                <CollectionCover
+                  key={collection.coverImageUrl}
+                  url={collection.coverImageUrl}
+                  name={collection.name}
+                />
+                <div className="card-caption">
+                  <div>
+                    <h2>{collection.name}</h2>
+                    {collection.category && <span>{collection.category}</span>}
+                  </div>
+                  <span className="arrow" aria-hidden="true">
+                    →
                   </span>
-                  <h2>{collection.name}</h2>
                 </div>
-                <span className="arrow" aria-hidden="true">
-                  ↗
-                </span>
-              </div>
-            </Link>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </section>
   );

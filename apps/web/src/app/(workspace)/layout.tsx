@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getAuthClient, isAuthConfigured } from "@/lib/auth";
+import { getAuthClient, isAuthConfigured, workspaceLoginHref } from "@/lib/auth";
 import { QueryProvider } from "@/components/query-provider";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export default async function WorkspaceLayout({
 }) {
   if (!isAuthConfigured()) redirect("/");
   const session = await getAuthClient().getSession();
-  if (!session) redirect("/auth/login?returnTo=%2Fcollections");
+  if (!session) redirect(workspaceLoginHref);
   const name = session.user.name ?? session.user.nickname ?? "Your account";
   return (
     <QueryProvider>

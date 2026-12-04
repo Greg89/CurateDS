@@ -61,7 +61,7 @@ export function ItemFailure({
           : "We couldn't open this part of your collection."}
       </h2>
       {status === 401 ? (
-        <a className="button" href="/auth/login?returnTo=%2Fcollections">
+        <a className="button" href="/auth/login">
           Sign in again
         </a>
       ) : status === 404 ? (
