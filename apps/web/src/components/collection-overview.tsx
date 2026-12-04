@@ -75,7 +75,7 @@ export function CollectionOverview() {
           <p>We couldn't load the latest counts and items.</p>
           {query.error instanceof CollectionsError &&
           query.error.status === 401 ? (
-            <a className="button" href="/auth/login?returnTo=%2Fcollections">
+            <a className="button" href="/auth/login">
               Sign in again
             </a>
           ) : (

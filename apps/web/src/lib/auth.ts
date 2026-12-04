@@ -1,6 +1,9 @@
 import "server-only";
 import { Auth0Client } from "@auth0/nextjs-auth0/server";
 
+const collectionEntryPath = "/collections/open";
+export const workspaceLoginHref = `/auth/login?returnTo=${encodeURIComponent(collectionEntryPath)}`;
+
 const required = [
   "APP_BASE_URL",
   "AUTH0_DOMAIN",
@@ -22,7 +25,7 @@ export function getAuthClient() {
       audience: process.env.AUTH0_AUDIENCE,
       scope: "openid profile email offline_access",
     },
-    signInReturnToPath: "/collections",
+    signInReturnToPath: collectionEntryPath,
     enableAccessTokenEndpoint: false,
   });
   return client;

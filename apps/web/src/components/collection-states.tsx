@@ -33,7 +33,7 @@ export function CollectionFailure({
           : "We couldn't load this page. Please try again."}
       </p>
       {status === 401 ? (
-        <a className="button" href="/auth/login?returnTo=%2Fcollections">
+        <a className="button" href="/auth/login">
           Sign in again
         </a>
       ) : (

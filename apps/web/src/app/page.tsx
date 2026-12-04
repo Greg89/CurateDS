@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isAuthConfigured } from "@/lib/auth";
+import { isAuthConfigured, workspaceLoginHref } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export default function HomePage() {
@@ -28,7 +28,7 @@ export default function HomePage() {
             searching for. Give the things you love a place of their own.
           </p>
           {configured ? (
-            <a className="button" href="/auth/login?returnTo=%2Fcollections">
+            <a className="button" href={workspaceLoginHref}>
               Step into your collections <span aria-hidden="true">↗</span>
             </a>
           ) : (

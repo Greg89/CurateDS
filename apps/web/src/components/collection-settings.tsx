@@ -129,7 +129,7 @@ export function CollectionSettings() {
               </p>
               {mutation.error instanceof CollectionsError &&
                 mutation.error.status === 401 && (
-                  <a href="/auth/login?returnTo=%2Fcollections">
+                  <a href="/auth/login">
                     Sign in again
                   </a>
                 )}

@@ -150,7 +150,7 @@ describe("collection workspace", () => {
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(
       await screen.findByRole("link", { name: "Sign in again" }),
-    ).toHaveAttribute("href", "/auth/login?returnTo=%2Fcollections");
+    ).toHaveAttribute("href", "/auth/login");
   });
   it("recovers from an API failure through retry", async () => {
     const user = userEvent.setup();

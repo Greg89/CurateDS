@@ -50,7 +50,7 @@ export function CollectionWorkspace({ children }: { children: ReactNode }) {
             className="back-link"
             href={showcase ? `/collections/${collection.id}` : "/collections"}
           >
-            {showcase ? "← Back to collection" : "← All collections"}
+            {showcase ? "← Back to collection" : "← Your collections"}
           </Link>
           <label className="eyebrow" htmlFor="collection-switcher">
             Your collection
