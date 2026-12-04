@@ -12,8 +12,8 @@ const deployment = {
 const newer = { ...deployment, id: 102, sha: newSha, created_at: "2026-11-30T15:27:08Z" };
 const previous = { id: 2, state: "success", creator: railway, created_at: "2026-11-30T14:58:28Z" };
 const success = { ...previous, id: 3, created_at: "2026-11-30T15:31:42Z" };
-const repeat = { ...previous, id: 4, created_at: "2026-11-30T15:31:46Z" };
-const inactive = { ...success, id: 5, state: "inactive", created_at: "2026-11-30T15:31:50Z" };
+const repeat = { ...previous, id: 40, created_at: "2026-11-30T15:31:46Z" };
+const inactive = { ...success, id: 50, state: "inactive", created_at: "2026-11-30T15:31:50Z" };
 
 function classify({ oldStatuses = [repeat, previous], deployments = [newer],
   newStatuses = [inactive, success], live = newSha, target = deployment, services = ["web"] } = {}) {
@@ -34,6 +34,21 @@ function classify({ oldStatuses = [repeat, previous], deployments = [newer],
 test("late duplicate after a newer successful deployment is explicitly superseded", async () => {
   assert.deepEqual(await classify(), newer);
 });
+test("a late success sees the live replacement before a same-second inactive marker", async () => {
+  const tiedInactive = { ...inactive, created_at: repeat.created_at };
+  assert.deepEqual(await classify({ newStatuses: [tiedInactive, success] }), newer);
+
+  // An inactive marker already present at the repeat is a different case.
+  const alreadyInactive = { ...tiedInactive, id: repeat.id - 1 };
+  assert.equal(await classify({ newStatuses: [alreadyInactive, success] }), undefined);
+  assert.equal(await classify({ newStatuses: [{ ...tiedInactive, id: null }, success] }), undefined);
+});
+
+test("a replacement success posted after the repeat cannot prove supersession", async () => {
+  const laterSuccess = { ...success, created_at: repeat.created_at, id: repeat.id + 1 };
+  assert.equal(await classify({ newStatuses: [laterSuccess] }), undefined);
+});
+
 test("first success, fresh attempt and unseen status use the strict smoke", async () => {
   for (const oldStatuses of [[repeat], [repeat, { ...previous, state: "in_progress" }, previous], [previous]]) {
     assert.equal(await classify({ oldStatuses }), undefined);
