@@ -140,7 +140,7 @@ export async function checkDeployment(
     "Protected page did not require sign-in.",
   );
   await protectedPage.body?.cancel();
-  const login = await get("/auth/login?returnTo=%2Fcollections", "/auth/login");
+  const login = await get("/auth/login");
   assert([302, 307].includes(login.status), "Login redirect failed.");
   const authorize = new URL(login.headers.get("location"));
   assert(

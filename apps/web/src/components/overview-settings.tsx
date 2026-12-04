@@ -293,7 +293,7 @@ function PresentationEditor({
                 : "We couldn't save your overview. Your choices are still here; please try again."}
           </p>
           {error instanceof CollectionsError && error.status === 401 && (
-            <a href="/auth/login?returnTo=%2Fcollections">Sign in again</a>
+            <a href="/auth/login">Sign in again</a>
           )}
         </div>
       )}

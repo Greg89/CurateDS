@@ -120,7 +120,7 @@ export function CollectionShowcase() {
           <h2>Your showcase is out of reach.</h2>
           <p>We couldn't load this collection's presentation.</p>
           {error instanceof CollectionsError && error.status === 401 ? (
-            <a className="button" href="/auth/login?returnTo=%2Fcollections">
+            <a className="button" href="/auth/login">
               Sign in again
             </a>
           ) : error instanceof CollectionsError &&

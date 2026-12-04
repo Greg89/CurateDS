@@ -16,7 +16,7 @@ test("public landing and unauthenticated API boundary", async ({
   await expect(page.getByRole("heading", { level: 1 })).toContainText("worth");
   await expect(page.getByRole("link", { name: /Step into/ })).toHaveAttribute(
     "href",
-    "/auth/login?returnTo=%2Fcollections",
+    "/auth/login?returnTo=%2Fcollections%2Fopen",
   );
   expect((await request.get("/api/collections")).status()).toBe(401);
   const protectedPage = await request.get("/collections", { maxRedirects: 0 });

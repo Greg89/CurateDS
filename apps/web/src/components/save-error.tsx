@@ -14,7 +14,7 @@ export function SaveError({ error }: { error: Error }) {
               : "We couldn't confirm the save. Your entries are still here; check your collection before trying again."}
       </p>
       {status === 401 && (
-        <a href="/auth/login?returnTo=%2Fcollections">Sign in again</a>
+        <a href="/auth/login">Sign in again</a>
       )}
     </div>
   );

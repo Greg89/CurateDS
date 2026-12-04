@@ -302,15 +302,67 @@ em {
 .page-heading h1 {
   margin-bottom: 18px;
 }
+.collection-picker {
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: clamp(24px, 3vw, 40px) var(--space);
+}
+.picker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 24px;
+}
+.picker-heading h1 {
+  margin: 0;
+  font-size: clamp(32px, 3.5vw, 48px);
+}
+.picker-heading .button {
+  padding: 11px 16px;
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--muted);
+}
+.picker-heading .button:hover {
+  background: var(--wash);
+}
+.collection-picker .state-panel {
+  margin-block: 0;
+  padding-block: 40px;
+}
 .collection-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 28px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 22px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .collection-card {
-  display: block;
-  min-width: 0;
-  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.collection-card:hover,
+.collection-card:focus-visible {
+  border-color: var(--identity);
+}
+.collection-card .collection-cover {
+  height: 138px;
+  flex: none;
+}
+.collection-card .collection-cover > span {
+  font-size: 76px;
+}
+.collection-card .collection-cover i {
+  width: 95px;
+  height: 124px;
 }
 .collection-art {
   height: 245px;
@@ -353,25 +405,26 @@ em {
 }
 .card-caption {
   display: flex;
+  flex: 1;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 24px 2px;
-}
-.card-caption .eyebrow {
-  font-size: 9px;
-  margin-bottom: 9px;
+  gap: 12px;
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
 }
 .card-caption h2 {
-  font-size: 27px;
-  overflow-wrap: anywhere;
+  font-size: 24px;
   margin: 0;
 }
-.arrow {
-  align-self: center;
-  font-size: 25px;
+.card-caption h2 + span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
 }
-.collection-card:hover .arrow {
-  color: var(--accent);
+.arrow {
+  color: var(--identity);
+  font-size: 21px;
 }
 .state-panel {
   padding: 70px 30px;
@@ -523,9 +576,6 @@ em {
   }
 }
 @media (max-width: 1000px) {
-  .collection-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .welcome {
     gap: 30px;
   }
@@ -575,8 +625,30 @@ em {
   .welcome-art .still-life {
     height: 280px;
   }
+  .picker-heading {
+    column-gap: 8px;
+  }
+  .picker-heading .button {
+    padding-inline: 12px;
+  }
   .collection-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .collection-card {
+    flex-direction: row;
+  }
+  .collection-card .collection-cover {
+    width: 80px;
+    height: auto;
+    min-height: 84px;
+  }
+  .collection-card .collection-cover > span {
+    font-size: 46px;
+  }
+  .collection-card .collection-cover i {
+    width: 54px;
+    height: 68px;
   }
   .collection-art {
     height: 240px;
@@ -868,8 +940,7 @@ button:disabled {
     30px Georgia,
     serif;
 }
-.collection-heading h1,
-.card-caption h2 {
+.collection-heading h1 {
   overflow-wrap: anywhere;
 }
 .collection-heading p {

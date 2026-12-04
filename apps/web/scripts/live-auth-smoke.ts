@@ -80,14 +80,23 @@ async function main() {
   const context = await browser.newContext({ baseURL: origin });
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
+  async function signInAndCheckDestination() {
+    await page.goto(`${origin}/auth/login`);
+    await page.waitForURL(
+      (url) => url.origin === origin && url.pathname.startsWith("/collections"),
+      { timeout: 300_000 },
+    );
+    const response = await context.request.get("/api/collections");
+    if (response.status() !== 200) throw new CheckError("Authenticated collection access failed.");
+    const collections = await response.json();
+    const destination = collections.length === 1 ? `/collections/${collections[0].id}` : "/collections";
+    await page.waitForURL(origin + destination);
+  }
+
   let stage = "initial sign-in";
   try {
     console.log("Sign in normally in the separate browser window. Waiting up to five minutes.");
-    await page.goto(`${origin}/auth/login?returnTo=%2Fcollections`);
-    await page.waitForURL(`${origin}/collections`, { timeout: 300_000 });
-    await page.waitForLoadState("networkidle");
-    const initial = await context.request.get("/api/collections");
-    if (initial.status() !== 200) throw new Error("Authenticated collection access failed.");
+    await signInAndCheckDestination();
     console.log("PASS: live login, callback, and authenticated collection access.");
 
     // Stop client queries while deliberately expiring the test session, avoiding
@@ -120,11 +129,7 @@ async function main() {
 
     stage = "sign-in after logout";
     console.log("Sign in once more in the same window to finish the return-after-logout check.");
-    await page.goto(`${origin}/auth/login?returnTo=%2Fcollections`);
-    await page.waitForURL(`${origin}/collections`, { timeout: 300_000 });
-    if ((await context.request.get("/api/collections")).status() !== 200) {
-      throw new Error("Collection access failed after signing in again.");
-    }
+    await signInAndCheckDestination();
     console.log("PASS: sign-in and authenticated API access after logout.");
     await page.goto(`${origin}/auth/logout`);
     await page.waitForURL(`${origin}/`, { timeout: 120_000 });
