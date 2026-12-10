@@ -96,9 +96,21 @@ async function successfulReplacement(deployment, notification, previous, sha, ap
   if (!newer) return;
 
   const statuses = await api(`deployments/${newer.id}/statuses?per_page=100`);
-  const atNotification = statuses.find((status) => status.created_at <= notification.created_at);
+  const atNotification = lastStatusBefore(statuses, notification);
   if (atNotification?.state === "success" && atNotification.creator.login === railway &&
       atNotification.created_at > previous.created_at) return newer;
+}
+
+function lastStatusBefore(statuses, notification) {
+  for (const status of statuses) {
+    if (status.created_at < notification.created_at) return status;
+    if (status.created_at > notification.created_at) continue;
+    // GitHub timestamps have second precision. Railway can post the old success
+    // and then mark the live replacement inactive within that same second.
+    if (!Number.isSafeInteger(status.id) || !Number.isSafeInteger(notification.id)) return;
+    if (status.id === notification.id) return;
+    if (status.id < notification.id) return status;
+  }
 }
 
 async function classifyEvent() {
