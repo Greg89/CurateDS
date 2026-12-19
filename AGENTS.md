@@ -17,4 +17,6 @@
 
 ## Owner authority
 
+Follow the [production release process](docs/release-process.md) for separately authorized releases. Respect the freeze and require the current promotion's successful `Ready for production review` job alongside both CI jobs. A skipped job never establishes readiness.
+
 Only the owner merges into `develop` or promotes `develop` to `main`. Never push directly to either, rewrite shared history, bypass protections or enable auto-merge. Elevated-risk work requires explicit owner approval of the current diff before merging to beta. Production release preparation, deployment actions, secrets changes and live data mutations each need separate authorization. This agreement grants no merge authority and changes no GitHub settings.
