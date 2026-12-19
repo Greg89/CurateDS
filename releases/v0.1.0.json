@@ -1,0 +1,16 @@
+{
+  "version": "v0.1.0",
+  "base": "356cd0433bb7aed25288af1182c4473d6b07adb2",
+  "revision": "675626e4bc3a9083c13e10fad0a9ab5b22ab459d",
+  "summary": "CurateDS now has a documented process for testing changes, reviewing releases and investigating deployment problems. This release leaves the collection experience unchanged.",
+  "changes": [
+    "Contributors can report bugs, request features and track operational follow-up with structured GitHub forms.",
+    "Developers can run the same web checks locally and in CI, with a full preflight that also tests PostgreSQL and the deployment image.",
+    "Release reviewers can check both live beta services against the proposed version before approving production.",
+    "Maintainers can compare two weeks of build and deployment results and follow links to the checks that ran."
+  ],
+  "migrations": "None. No application schema, stored data, API contract or media policy changes.",
+  "configuration": "No new application secrets, Railway variables, feature flags or branch protection changes. On main, verify GitHub issue and PR templates, weekly Dependabot version checks targeting develop and the Monday 14:17 UTC read-only operational review. Only the manual owner publication workflow needs contents write permission to create the GitHub Release.",
+  "acceptance": "Release #346 covers #339 (issue #338), #341 (#340), #343 (#342) and #345 (#344). Frozen develop CI (https://github.com/Greg89/CurateDS/actions/runs/50532509758) and beta smoke (https://github.com/Greg89/CurateDS/actions/runs/50532900022) passed. Read-only beta verification pinned web 675626e and API 5d8e088 with unchanged API inputs. Verify the latest promotion CI and both beta services again before the owner merges. After merge verify production CI, service revisions, templates, Dependabot, operational review and the first scheduled run. No signed-in catalog behavior changed.",
+  "rollback": "Before promotion, keep the draft blocked or close it and remove this source through a reviewed feature PR. After promotion, withhold publication and have the owner approve a corrective PR through beta for the affected workflow. Verify both services again. No data restore is expected. Never move a published tag."
+}
