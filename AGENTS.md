@@ -1,14 +1,26 @@
-# CurateDS agent workflow
+# CurateDS working agreement
 
-## Start here
+## Before implementation
 
-- Read `docs/architecture.md` and the relevant code before choosing an implementation. For web work, follow `apps/web/AGENTS.md`. Historical handoffs are indexed in `docs/history/refactor/`.
-- Start from current `origin/develop` on a clean `feature/<short-description>` branch or isolated worktree. Preserve existing changes. Keep the diff within the task and follow the repo's test-first convention for behavior changes.
+1. Read [the architecture](docs/architecture.md) and the affected code. For web work follow [the web instructions](apps/web/AGENTS.md). Consult [historical handoffs](docs/history/refactor/README.md) for earlier decisions.
+2. Agree on the outcome, scope, exclusions, acceptance criteria, risks, verification and rollback. An explicit implementation request with clear scope counts as owner approval. Research, a proposal or an issue alone does not. Pause affected work for a decision if scope or risk materially changes.
+3. Use the [issue workflow](docs/engineering/agent-workflow.md) and record durable decisions in a [specification](docs/specs/README.md) when needed. Verify the active account, `Greg89/CurateDS` remote, branch and working tree before writing. Start from current `origin/develop` on a clean `feature/<issue>-<short-description>` branch, preferably in a dedicated worktree. For local-only work use `feature/<short-description>` until an issue exists.
+4. Preserve unrelated work, including generated changes. Keep each commit focused. Leave completed work alone unless new evidence reveals a defect. Never publish credentials, private media, personal data or raw private logs.
 
-## Verify and open a draft PR
+## From approval to review
 
-- Run the smallest relevant regression check first. For the web app, use `npm run test:web` and `npm run build:web` as applicable. For backend changes, use `dotnet test CurateDS.sln`. Use `npm run verify` for cross-cutting changes. Local backend tests can use SQLite where CI uses PostgreSQL.
-- When the task authorizes publishing, commit the reviewed diff, push the topic branch, and open a draft PR into `develop`. With GitHub CLI, use `gh pr create --draft --base develop --head <branch>`. Describe the behavior change, acceptance evidence, and any checks still pending.
-- Confirm the PR targets `develop` and the latest pushed commit is under review. Watch the `backend` and `frontend` checks through completion with `gh pr checks <PR> --watch` or the equivalent GitHub tool. The frontend job includes fixture-backed Playwright against the deployment image.
-- Inspect failed job logs. Fix failures attributable to the task and watch the replacement run. If access, infrastructure, or an unrelated failure blocks verification, leave the draft open and record the blocker. Never count missing, skipped, or cancelled checks as passed.
-- Hand back the PR link, latest commit, summary, and local and hosted check results. The owner reviews and merges. Direct pushes to `develop` or `main`, merging, and deployment are outside this workflow.
+- For approved implementation work, agents may maintain the linked issue, implement, test, document, commit, push the task branch and open or update a draft PR into `develop`. Follow narrower owner instructions, including local-only requests. Use conventional commit and PR titles.
+- Write a failing regression test before changing behavior. Run the smallest relevant check first, then follow the [definition of done](docs/engineering/definition-of-done.md). Use `npm run preflight` for full local verification. Label `npm run preflight:quick` as partial. Keep documentation and acceptance evidence current.
+- Check the PR base and latest pushed SHA. Watch both `backend` and `frontend` to completion. Inspect failures, fix attributable problems and watch the replacement run. Leave blocked PRs in draft and report missing, skipped, cancelled or unrelated failures explicitly.
+- Request independent review of the current diff against the approved scope. Request a separate read-only agent review using the [reviewer brief](docs/engineering/independent-review.md). If unavailable, request independent human review. Record the revision, outcome and unresolved findings. Repeat review after material changes. Never self-approve.
+- Hand back the issue and PR links, current SHA, summary, local and hosted results, review status and outstanding acceptance checks.
+
+## Operational feedback
+
+Follow the [operations runbook](docs/operations.md). Start read-only. Identify the service, environment, UTC window and deployed revision. Separate observations from hypotheses and preserve evidence of retries and gaps. Search for prior incidents before proposing a fix. Record recovery evidence, outstanding risks and the next measurement on the linked issue. Operational findings do not authorize changes.
+
+## Owner authority
+
+Follow the [production release process](docs/release-process.md) for separately authorized releases. Respect the freeze and require the current promotion's successful `Ready for production review` job alongside both CI jobs. A skipped job never establishes readiness.
+
+Only the owner merges into `develop` or promotes `develop` to `main`. Never push directly to either, rewrite shared history, bypass protections or enable auto-merge. Elevated-risk work requires explicit owner approval of the current diff before merging to beta. Production release preparation, deployment actions, secrets changes and live data mutations each need separate authorization. This agreement grants no merge authority and changes no GitHub settings.

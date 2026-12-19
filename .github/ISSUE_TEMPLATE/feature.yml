@@ -1,0 +1,40 @@
+name: Feature request
+description: Describe a user outcome and how to verify it.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Omit credentials, private collection data, raw logs and security vulnerabilities.
+        The owner confirms scope before implementation.
+  - type: textarea
+    id: outcome
+    attributes:
+      label: "Who needs this and what should they be able to do?"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: "What should change and what is out of scope?"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "What observable results would demonstrate success?"
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: "Risks, dependencies and recovery"
+      description: "Mention access boundaries, data changes and any rollback concerns."
+    validations:
+      required: false
+  - type: textarea
+    id: links
+    attributes:
+      label: "Related issues, specifications or decisions"
+    validations:
+      required: false

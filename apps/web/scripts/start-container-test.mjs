@@ -19,6 +19,8 @@ const child = spawn(
     name,
     "--label",
     "curateds.browser-fixture=true",
+    "--label",
+    `curateds.browser-image=${image}`,
     "--publish",
     "127.0.0.1:3101:8080",
     "--publish",

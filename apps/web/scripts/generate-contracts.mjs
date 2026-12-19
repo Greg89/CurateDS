@@ -7,7 +7,8 @@ const snapshot = new URL(
   "../src/lib/generated/collections.openapi.json",
   import.meta.url,
 );
-const source = process.argv[2];
+const check = process.argv[2] === "--check";
+const source = check ? undefined : process.argv[2];
 let document;
 if (source) {
   const response = await fetch(source);
@@ -106,7 +107,13 @@ if (source) {
 } else {
   document = JSON.parse(await readFile(snapshot, "utf8"));
 }
-await writeFile(
-  new URL("../src/lib/generated/api.d.ts", import.meta.url),
-  astToString(await openapiTS(document)),
-);
+const output = new URL("../src/lib/generated/api.d.ts", import.meta.url);
+const types = astToString(await openapiTS(document));
+if (check) {
+  const current = await readFile(output, "utf8");
+  if (current.replaceAll("\r\n", "\n") !== types) {
+    throw new Error("Stale API types. Run npm run contracts --workspace @curateds/web");
+  }
+} else {
+  await writeFile(output, types);
+}

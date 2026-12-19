@@ -38,6 +38,16 @@ npm run test:e2e
 
 `npm run verify` runs the backend tests, web build and unit tests. Install Chromium with `npx playwright install chromium` before the first local browser run. CI runs the desktop and mobile browser suite against the exact web deployment image and uploads traces on failure. The required PR checks are `backend` and `frontend`.
 
+For a CI-like local run after installation, use `npm run preflight` with Docker and Playwright Chromium. For partial feedback without Docker, use `npm run preflight:quick`. See [verification details](docs/engineering/definition-of-done.md#local-preflight) and [independent review](docs/engineering/independent-review.md).
+
+## Operational review
+
+Run `npm run ops:review` with an authenticated GitHub CLI to compare the last two weeks of CI and smoke evidence and inspect the current work queue. The [operations runbook](docs/operations.md) covers Railway and Seq triage, weekly review and follow-up. Run `npm run test:operations` for offline checks.
+
+## Production releases
+
+Follow the [release process](docs/release-process.md) for owner-authorized preparation, beta verification, promotion by merge commit and publication of reviewed notes. Run `npm run test:release` for offline regression coverage. No release or deployment is started by the tests.
+
 ## Deploy and check
 
 Railway deploys beta from `develop` and production from `main`. Each environment uses its existing web service and API. Build the web from repository-root context with `apps/web/Dockerfile` and `/apps/web/railway.toml`. The API uses `apps/api/Dockerfile`. Web watch paths cover `/apps/web/**`, `/package.json`, `/package-lock.json` and Railway configuration. Both services expose `/health`.
@@ -56,4 +66,4 @@ You can also run the checker against a known deployment.
 node apps/web/scripts/check-deployment.mjs --origin https://YOUR-WEB-ORIGIN --expected-commit FULL_GIT_SHA
 ```
 
-Work on a feature branch from `develop` and open a draft PR for review. [Agent workflow](AGENTS.md)
+Before contributing, read the [working agreement](AGENTS.md), [issue workflow](docs/engineering/agent-workflow.md) and [definition of done](docs/engineering/definition-of-done.md).
