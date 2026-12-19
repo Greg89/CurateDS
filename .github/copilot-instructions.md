@@ -1,5 +1,5 @@
 # CurateDS project guidelines
 
-Follow the [repository workflow](../AGENTS.md) for branches, tests, draft PRs and required CI checks. Follow the [web instructions](../apps/web/AGENTS.md) when editing the Next.js app.
+Follow the [working agreement](../AGENTS.md), [issue workflow](../docs/engineering/agent-workflow.md) and [definition of done](../docs/engineering/definition-of-done.md). Check approved scope before implementation. Link the issue, map criteria to evidence and leave the draft PR for independent review and owner merge.
 
-Write a failing regression test before changing behavior. Place domain rules and application services in their respective .NET suites. Use API integration tests for the HTTP contract and infrastructure tests for relational or storage behavior. Web component tests and deployment-image browser tests live alongside the app. [Architecture and test boundaries](../docs/architecture.md)
+Read the [architecture](../docs/architecture.md) and, for Next.js, the [web instructions](../apps/web/AGENTS.md). Write a failing regression test before changing behavior. Keep domain rules in domain tests, use cases in application tests, HTTP contracts in API integration tests and persistence or storage behavior in infrastructure tests. Web component and browser tests live alongside the app.

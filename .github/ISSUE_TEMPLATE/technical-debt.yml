@@ -1,0 +1,41 @@
+name: Technical debt
+description: Describe a maintenance cost and a measurable improvement.
+labels: ["technical-debt"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Omit credentials, private collection data, raw logs and security vulnerabilities.
+        The owner confirms scope before implementation.
+  - type: textarea
+    id: problem
+    attributes:
+      label: "What is the current cost or risk?"
+      description: "Provide a baseline, example or affected code path."
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: "What should change and what behavior must remain stable?"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "What evidence would demonstrate improvement?"
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: "Risks, dependencies and recovery"
+      description: "Mention access boundaries, data changes and any rollback concerns."
+    validations:
+      required: false
+  - type: textarea
+    id: links
+    attributes:
+      label: "Related issues, specifications or decisions"
+    validations:
+      required: false

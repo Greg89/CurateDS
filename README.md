@@ -56,4 +56,4 @@ You can also run the checker against a known deployment.
 node apps/web/scripts/check-deployment.mjs --origin https://YOUR-WEB-ORIGIN --expected-commit FULL_GIT_SHA
 ```
 
-Work on a feature branch from `develop` and open a draft PR for review. [Agent workflow](AGENTS.md)
+Before contributing, read the [working agreement](AGENTS.md), [issue workflow](docs/engineering/agent-workflow.md) and [definition of done](docs/engineering/definition-of-done.md).
