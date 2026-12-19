@@ -39,6 +39,14 @@ test("a successful notification with a skipped live step is not smoke evidence",
   assert.doesNotMatch(text,/runs\/11\)/);
 });
 
+test("unrelated triggers cannot claim a production smoke pass even with a matching step", () => {
+  const text = render([smoke(18,{event:"pull_request"})], [],
+    () => [{conclusion:"success", steps:[live]}]);
+  assert.ok(text.includes("Production smoke | 0 |"));
+  assert.ok(text.includes("Unknown smoke | 0 | 0 | 0 | 1"));
+  assert.ok(text.includes("runs/18)"));
+});
+
 test("manual beta and production events stay separate and missing evidence is visible", () => {
   const text = render([smoke(11,{event:"workflow_dispatch",display_title:"Smoke check · beta"}),
     smoke(12)], [], id => id===11 ? [{conclusion:"success",steps:[{...live,name:"Check beta live deployment"}]}] : []);

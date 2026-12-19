@@ -69,7 +69,9 @@ function category(run) {
   }
   if (run.path === ".github/workflows/publish-release.yml") return "Release notes";
   if (run.path === ".github/workflows/beta-smoke.yml") {
-    const environment = /^Smoke check · (?:CurateDS \/ )?(beta|production)$/.exec(run.display_title)?.[1];
+    const title = run.event === "deployment_status" ? /^Smoke check · CurateDS \/ (beta|production)$/ :
+      run.event === "workflow_dispatch" ? /^Smoke check · (beta|production)$/ : null;
+    const environment = title?.exec(run.display_title)?.[1];
     if (!environment) return "Unknown smoke";
     return environment === "beta" ? "Beta smoke" : "Production smoke";
   }
