@@ -40,6 +40,10 @@ npm run test:e2e
 
 For a CI-like local run after installation, use `npm run preflight` with Docker and Playwright Chromium. For partial feedback without Docker, use `npm run preflight:quick`. See [verification details](docs/engineering/definition-of-done.md#local-preflight) and [independent review](docs/engineering/independent-review.md).
 
+## Operational review
+
+Run `npm run ops:review` with an authenticated GitHub CLI to compare the last two weeks of CI and smoke evidence and inspect the current work queue. The [operations runbook](docs/operations.md) covers Railway and Seq triage, weekly review and follow-up. Run `npm run test:operations` for offline checks.
+
 ## Production releases
 
 Follow the [release process](docs/release-process.md) for owner-authorized preparation, beta verification, promotion by merge commit and publication of reviewed notes. Run `npm run test:release` for offline regression coverage. No release or deployment is started by the tests.

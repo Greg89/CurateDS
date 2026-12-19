@@ -120,3 +120,8 @@ jobs:
             tee -a "$GITHUB_STEP_SUMMARY" || status=$?
           echo '~~~' >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+
+      - name: Link the incident investigation guide
+        if: failure()
+        run: |
+          echo 'Check deployment IDs and both live revisions before retrying. Follow the [operations runbook](https://github.com/Greg89/CurateDS/blob/develop/docs/operations.md).' >> "$GITHUB_STEP_SUMMARY"
