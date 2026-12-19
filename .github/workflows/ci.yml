@@ -87,19 +87,8 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      - name: Test deployment smoke and Railway event handling
-        run: node --test .github/scripts/deployment-smoke-event.test.mjs apps/web/scripts/check-deployment.test.mjs
-
-      - name: Build web
-        run: npm run build:web
-
-      - name: Test web
-        run: npm run test:web
-
-      - name: Verify generated web types
-        run: |
-          npm run contracts --workspace @curateds/web
-          git diff --exit-code -- apps/web/src/lib/generated/api.d.ts
+      - name: Verify preflight, deployment scripts, web build, tests and contracts
+        run: npm run check:web
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium

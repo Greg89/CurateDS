@@ -10,9 +10,9 @@
 ## From approval to review
 
 - For approved implementation work, agents may maintain the linked issue, implement, test, document, commit, push the task branch and open or update a draft PR into `develop`. Follow narrower owner instructions, including local-only requests. Use conventional commit and PR titles.
-- Write a failing regression test before changing behavior. Run the smallest relevant check first, then follow the [definition of done](docs/engineering/definition-of-done.md). Keep documentation and acceptance evidence current.
+- Write a failing regression test before changing behavior. Run the smallest relevant check first, then follow the [definition of done](docs/engineering/definition-of-done.md). Use `npm run preflight` for full local verification. Label `npm run preflight:quick` as partial. Keep documentation and acceptance evidence current.
 - Check the PR base and latest pushed SHA. Watch both `backend` and `frontend` to completion. Inspect failures, fix attributable problems and watch the replacement run. Leave blocked PRs in draft and report missing, skipped, cancelled or unrelated failures explicitly.
-- Request independent review of the current diff against the approved scope. Use a separate reviewer where available, otherwise request human review. Record the revision, outcome and unresolved findings. Repeat review after material changes. Never self-approve.
+- Request independent review of the current diff against the approved scope. Request a separate read-only agent review using the [reviewer brief](docs/engineering/independent-review.md). If unavailable, request independent human review. Record the revision, outcome and unresolved findings. Repeat review after material changes. Never self-approve.
 - Hand back the issue and PR links, current SHA, summary, local and hosted results, review status and outstanding acceptance checks.
 
 ## Owner authority

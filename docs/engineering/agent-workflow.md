@@ -26,7 +26,7 @@ For example, changing a gallery caption can be routine. Changing which image a v
 
 1. Use a GitHub connector or authenticated CLI. Verify the target and account before mutations. Open a draft with `gh pr create --draft --base develop --head <branch>` or equivalent. Fill in the [PR template](../../.github/pull_request_template.md) even when supplying the body manually.
 2. Reference the issue with `Refs #123` and add the PR link to the issue. GitHub's default branch is `main`. Track beta acceptance separately from production closure.
-3. Apply the [definition of done](definition-of-done.md). Ask a reviewer independent of the author to compare the diff with the criteria, challenge test coverage and examine regressions, ownership boundaries and recovery. Record reviewer, SHA, findings and disposition. Resolve discussions or identify blockers. A missing review stays pending.
+3. Apply the [definition of done](definition-of-done.md). Use the [independent review procedure](independent-review.md). Ask a reviewer independent of the author to compare the diff with the criteria, challenge test coverage and examine regressions, ownership boundaries and recovery. Record reviewer, SHA, findings and disposition. Resolve discussions or identify blockers. A missing review stays pending.
 4. Leave the merge to the owner. After the owner merges, check the matching Railway beta smoke result for deployed services and record scoped acceptance on the issue. If no service deployed, record why. A skipped job alone proves nothing.
 
 ## Production
