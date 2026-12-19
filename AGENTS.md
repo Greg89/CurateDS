@@ -15,6 +15,10 @@
 - Request independent review of the current diff against the approved scope. Request a separate read-only agent review using the [reviewer brief](docs/engineering/independent-review.md). If unavailable, request independent human review. Record the revision, outcome and unresolved findings. Repeat review after material changes. Never self-approve.
 - Hand back the issue and PR links, current SHA, summary, local and hosted results, review status and outstanding acceptance checks.
 
+## Operational feedback
+
+Follow the [operations runbook](docs/operations.md). Start read-only. Identify the service, environment, UTC window and deployed revision. Separate observations from hypotheses and preserve evidence of retries and gaps. Search for prior incidents before proposing a fix. Record recovery evidence, outstanding risks and the next measurement on the linked issue. Operational findings do not authorize changes.
+
 ## Owner authority
 
 Follow the [production release process](docs/release-process.md) for separately authorized releases. Respect the freeze and require the current promotion's successful `Ready for production review` job alongside both CI jobs. A skipped job never establishes readiness.

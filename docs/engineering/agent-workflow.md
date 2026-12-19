@@ -29,6 +29,10 @@ For example, changing a gallery caption can be routine. Changing which image a v
 3. Apply the [definition of done](definition-of-done.md). Use the [independent review procedure](independent-review.md). Ask a reviewer independent of the author to compare the diff with the criteria, challenge test coverage and examine regressions, ownership boundaries and recovery. Record reviewer, SHA, findings and disposition. Resolve discussions or identify blockers. A missing review stays pending.
 4. Leave the merge to the owner. After the owner merges, check the matching Railway beta smoke result for deployed services and record scoped acceptance on the issue. If no service deployed, record why. A skipped job alone proves nothing.
 
+## Follow-up
+
+Use the [operational review](../operations.md) for deployment failures, recurring defects and maintenance. Link the original issue and the failed and recovered revisions. Keep the incident open until scoped recovery is verified. Track preventive work separately when its scope requires a new decision.
+
 ## Production
 
 Follow the [release process](../release-process.md) and its freeze, candidate checks and separate publication approval. Prepare a draft `develop` → `main` promotion only on owner request. Include issue links, beta evidence, migration and configuration requirements, remaining risks and rollback steps. Only the owner approves and merges the promotion. Verify the corresponding [deployment smoke](../../README.md#deploy-and-check) and record the outcome before closing released work. For non-deploying changes, record the relevant acceptance check instead, such as template availability on the default branch.

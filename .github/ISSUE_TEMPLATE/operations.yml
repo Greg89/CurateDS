@@ -1,0 +1,42 @@
+name: Operational follow-up
+description: Track a service incident, deployment failure or recurring regression.
+title: "[Operations] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first. This form is public. Omit private logs, tokens,
+        account details, media and identifiers. Report sensitive incidents privately.
+        A report starts an investigation. It does not authorize a production change.
+  - type: textarea
+    id: impact
+    attributes:
+      label: Observed impact and expected behavior
+      description: State who is affected in aggregate, severity and what remains unknown.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Environment, service, revision and UTC window
+      description: Distinguish beta, production and CI. Include safe run links and any missing evidence.
+    validations:
+      required: true
+  - type: textarea
+    id: history
+    attributes:
+      label: Related issues, recurrence and suspected cause
+      description: Separate observations from hypotheses. Identify the last known good revision if available.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Recovery criteria and verification
+      description: What must pass on the affected service and revision? Include any owner decision or recovery risks.
+    validations:
+      required: true
+  - type: textarea
+    id: followup
+    attributes:
+      label: Prevention and next review
+      description: Record the owner, baseline, proposed improvement and when to check it again.
