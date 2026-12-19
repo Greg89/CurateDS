@@ -16,9 +16,17 @@ Refs #___
 
 ## Verification and review
 
-- [ ] Local checks and any omissions recorded above.
+- [ ] Local verification recorded with mode (full, partial or targeted), revision, results and omissions.
 - [ ] `backend` and `frontend` passed on the latest candidate.
 - [ ] Independent review recorded with reviewer, SHA, findings and resolution.
 - [ ] Owner approval of the current diff recorded if elevated.
+
+### Independent review record
+
+<!-- Use docs/engineering/independent-review.md. Keep pending until a separate reviewer has inspected this candidate. -->
+- Reviewer and outcome
+- Base and head SHAs
+- Findings, disposition and re-review
+- Current CI link and outstanding acceptance
 
 <!-- Link hosted evidence where available. Identify outstanding beta or production acceptance. Leave merges to the owner. -->
