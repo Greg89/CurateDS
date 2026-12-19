@@ -14,6 +14,8 @@ function requireThat(ok, message) {
 }
 
 export function candidate(paths, source, base) {
+  requireThat(typeof source?.version === "string" && typeof source.revision === "string",
+    "Release version and revision must be strings");
   const path = "releases/" + source.version + ".json";
   requireThat(paths.length === 1 && paths[0] === path && version.test(source.version),
     "Expected one versioned release source");

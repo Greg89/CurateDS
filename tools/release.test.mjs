@@ -19,7 +19,7 @@ test("exactly one additive release with complete reviewed copy", () => {
   assert.equal(candidate([path], source, base), path);
   for (const paths of [[], [path, "releases/v2.0.0.json"], ["releases/latest.json"]])
     assert.throws(() => candidate(paths, source, base));
-  for (const patch of [{base: head}, {version: "v1.2.4"}, {summary: "TODO"},
+  for (const patch of [{base: head}, {version: "v1.2.4"}, {version:[source.version]}, {revision:[head]}, {summary: "TODO"},
     {changes: []}, {changes: [" "]}, {rollback: ""}, {revision: "../develop"}])
     assert.throws(() => candidate([path], {...source, ...patch}, base));
   assert.equal(releaseNotes(source), "New gallery\n\n- Choose a cover");
@@ -89,10 +89,15 @@ test("publication requires a manual main dispatch and runs no dependency install
 
 test("a real source round trip detects stale inventory and permits copy edits", () => {
   const original = process.cwd();
+  const inherited = process.env;
   const script = join(original, "tools", "release.mjs");
   const temp = mkdtempSync(join(tmpdir(), "curateds-release-"));
   try {
+    // Git's explicit directory and index overrides take precedence over cwd.
+    process.env = Object.fromEntries(Object.entries(inherited).filter(([key]) => !/^GIT_/i.test(key)));
     process.chdir(temp);
+    assert.ok(!Object.keys(process.env).some(key => /^GIT_(DIR|WORK_TREE|INDEX_FILE)$/i.test(key)),
+      "Fixture must not inherit Git repository settings");
     const git = (...args) => execFileSync("git", args, { encoding:"utf8" }).trim();
     git("init", "-q", "-b", "feature/test");
     git("config", "user.name", "Test");
@@ -120,6 +125,7 @@ test("a real source round trip detects stale inventory and permits copy edits", 
     writeFileSync("app", "three");
     assert.throws(() => readSource(main, commit()), /Candidate changed/);
   } finally {
+    process.env = inherited;
     process.chdir(original);
     rmSync(temp, {recursive:true, force:true});
   }
