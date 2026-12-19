@@ -1,0 +1,53 @@
+name: Bug report
+description: Report a reproducible problem using sanitized examples.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Omit credentials, private collection data, raw logs and security vulnerabilities.
+        The owner confirms scope before implementation.
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce"
+      description: "Include the environment, browser or build and safe sample data."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected behavior"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: "Actual behavior"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: "Who is affected and how often?"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "How can we verify the fix and prevent regression?"
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: "Risks, dependencies and recovery"
+      description: "Mention access boundaries, data changes and any rollback concerns."
+    validations:
+      required: false
+  - type: textarea
+    id: links
+    attributes:
+      label: "Related issues, specifications or decisions"
+    validations:
+      required: false
