@@ -63,6 +63,20 @@ test("browser failure propagates after image cleanup", () => {
   assert.match(calls.at(-1).line, /^docker image rm /);
 });
 
+test("a surviving browser fixture is stopped by run label before removing its image", () => {
+  const calls = [];
+  preflight("full", (command, args, env) => {
+    calls.push({ command, args, env });
+    if (args[0] === "port") return "127.0.0.1:59432";
+    if (args[0] === "ps") return "799d3b5fac47";
+    return "";
+  }, {});
+  const image = calls.find(c => c.env.PLAYWRIGHT_DOCKER_IMAGE).env.PLAYWRIGHT_DOCKER_IMAGE;
+  assert.deepEqual(calls.at(-3).args, ["ps", "-q", "--filter", "label=curateds.browser-image=" + image]);
+  assert.deepEqual(calls.at(-2).args, ["stop", "799d3b5fac47"]);
+  assert.deepEqual(calls.at(-1).args, ["image", "rm", image]);
+});
+
 test("failed provisioning never removes someone else's container", () => {
   const { calls, execute } = fixture(/^docker run/);
   assert.throws(() => execute("full"), /injected/);

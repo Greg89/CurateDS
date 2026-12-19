@@ -7,7 +7,7 @@ function run(command, args, env) {
     command = process.execPath;
     args = [process.env.npm_execpath, ...args];
   }
-  const capture = command === "docker" && args[0] === "port";
+  const capture = command === "docker" && ["port", "ps"].includes(args[0]);
   return execFileSync(command, args, {
     env, encoding: "utf8", stdio: ["ignore", capture ? "pipe" : "inherit", "inherit"],
   })?.trim();
@@ -49,6 +49,10 @@ export function preflight(mode, execute = run, inherited = process.env) {
     try {
       execute("npm", ["run", "test:e2e"], { ...env, PLAYWRIGHT_DOCKER_IMAGE: name });
     } finally {
+      // Next builds can clear Playwright's .next marker before Windows teardown.
+      // Match only this run's UUID, even when Docker reused a cached image.
+      const fixture = docker("ps", "-q", "--filter", "label=curateds.browser-image=" + name);
+      if (fixture) docker("stop", fixture);
       docker("image", "rm", name);
     }
   }
