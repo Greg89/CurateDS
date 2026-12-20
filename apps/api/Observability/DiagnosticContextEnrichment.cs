@@ -44,14 +44,13 @@ internal static class DiagnosticContextEnrichment
         }
 
         var routeValues = httpContext.Request.RouteValues;
-        foreach (var routeKey in RouteKeys)
+        var populatedRoutes = RouteKeys
+            .Select(key => (key.LogProperty, Value: routeValues[key.RouteName]?.ToString()))
+            .Where(route => !string.IsNullOrWhiteSpace(route.Value));
+
+        foreach (var route in populatedRoutes)
         {
-            if (routeValues.TryGetValue(routeKey.RouteName, out var raw)
-                && raw is not null
-                && !string.IsNullOrWhiteSpace(raw.ToString()))
-            {
-                diagnosticContext.Set(routeKey.LogProperty, raw.ToString()!);
-            }
+            diagnosticContext.Set(route.LogProperty, route.Value);
         }
     }
 }
