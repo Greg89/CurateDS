@@ -1,5 +1,34 @@
 import { readFile, writeFile } from "node:fs/promises";
 import openapiTS, { astToString } from "openapi-typescript";
+import { z } from "zod";
+
+// Only import the development API's local document, never a redirect target.
+function localOpenApi(source) {
+  const url = new URL(source);
+  if (
+    !["http:", "https:"].includes(url.protocol) ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+    url.username || url.password || url.search || url.hash ||
+    url.pathname !== "/openapi/v1.json"
+  ) {
+    throw new Error("Expected the local OpenAPI endpoint at /openapi/v1.json");
+  }
+  return url;
+}
+
+const jsonObject = z.record(z.string(), z.unknown());
+const responses = z.record(z.string(), jsonObject);
+const operation = jsonObject.refine(
+  (value) => responses.safeParse(value.responses).success &&
+    Object.keys(value.responses).length > 0,
+  "Expected operation responses",
+);
+const apiDocument = z.object({
+  openapi: z.string().regex(/^3\.[01]\.\d+$/),
+  info: z.object({ title: z.string().min(1), version: z.string().min(1) }),
+  paths: z.record(z.string(), jsonObject),
+  components: z.object({ schemas: z.record(z.string(), jsonObject) }),
+});
 
 // Keep only the operations consumed by the collection workspace.
 // Omit the URL argument to regenerate from the checked-in snapshot without a running API.
@@ -11,10 +40,10 @@ const check = process.argv[2] === "--check";
 const source = check ? undefined : process.argv[2];
 let document;
 if (source) {
-  const response = await fetch(source);
+  const response = await fetch(localOpenApi(source), { redirect: "error" });
   if (!response.ok)
     throw new Error(`OpenAPI request failed: ${response.status}`);
-  const full = await response.json();
+  const full = apiDocument.parse(await response.json());
   const path = Object.keys(full.paths).find(
     (entry) => entry.replace(/\/$/, "") === "/collections",
   );
@@ -79,21 +108,22 @@ if (source) {
     for (const method of methods) {
       if (!full.paths[key][method])
         throw new Error(`Missing ${method} ${pattern}`);
-      document.paths[key][method] = full.paths[key][method];
+      document.paths[key][method] = operation.parse(full.paths[key][method]);
     }
   }
   const visited = new Set();
   function collect(value) {
     if (!value || typeof value !== "object") return;
-    if (value.$ref) {
+    if (Object.hasOwn(value, "$ref")) {
       const prefix = "#/components/schemas/";
-      if (!value.$ref.startsWith(prefix))
+      if (typeof value.$ref !== "string" || !value.$ref.startsWith(prefix))
         throw new Error(`Unsupported component reference: ${value.$ref}`);
       const name = value.$ref.slice(prefix.length);
+      if (!Object.hasOwn(full.components.schemas, name) || name === "__proto__")
+        throw new Error(`Missing schema: ${name}`);
       if (!visited.has(name)) {
         visited.add(name);
         const schema = full.components.schemas[name];
-        if (!schema) throw new Error(`Missing schema: ${name}`);
         document.components.schemas[name] = schema;
         collect(schema);
       }
@@ -103,7 +133,6 @@ if (source) {
   collect(document.paths);
   if (!document.components.schemas.CollectionResponse)
     throw new Error("CollectionResponse metadata is missing.");
-  await writeFile(snapshot, JSON.stringify(document, null, 2) + "\n");
 } else {
   document = JSON.parse(await readFile(snapshot, "utf8"));
 }
@@ -115,5 +144,6 @@ if (check) {
     throw new Error("Stale API types. Run npm run contracts --workspace @curateds/web");
   }
 } else {
+  if (source) await writeFile(snapshot, JSON.stringify(document, null, 2) + "\n");
   await writeFile(output, types);
 }

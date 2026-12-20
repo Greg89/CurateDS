@@ -12,7 +12,7 @@
     "test:release": "node --test tools/release.test.mjs",
     "preflight": "node tools/preflight.mjs full",
     "preflight:quick": "node tools/preflight.mjs quick",
-    "check:web": "node --test tools/operations.test.mjs tools/release.test.mjs tools/preflight.test.mjs .github/scripts/deployment-smoke-event.test.mjs .github/scripts/security-scanning.test.mjs apps/web/scripts/check-deployment.test.mjs && npm run build:web && npm run test:web && node apps/web/scripts/generate-contracts.mjs --check",
+    "check:web": "node --test tools/operations.test.mjs tools/release.test.mjs tools/preflight.test.mjs .github/scripts/deployment-smoke-event.test.mjs .github/scripts/security-scanning.test.mjs apps/web/scripts/check-deployment.test.mjs apps/web/scripts/generate-contracts.test.mjs && npm run build:web && npm run test:web && node apps/web/scripts/generate-contracts.mjs --check",
     "verify": "dotnet test CurateDS.sln --verbosity minimal && npm run build:web && npm run test:web",
     "dev:web": "npm run dev --workspace @curateds/web",
     "build:web": "npm run build --workspace @curateds/web",

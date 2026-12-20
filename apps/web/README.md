@@ -124,7 +124,7 @@ The read-only `scripts/check-showcase-edge.mjs` checks active/revoked page, JSON
 
 The checked-in contract snapshot contains collection creation/update/vocabulary/summary/presentation, custom-field writes, Insights/activity/saved-view, item CRUD, option-listing, and media operations with their referenced schemas. It was extracted from the running .NET OpenAPI document, not authored as a parallel schema. These endpoints explicitly advertise their response types.
 
-Regenerate from a running API in Development:
+Start the trusted development API locally and refresh the snapshot and types. The generator accepts HTTP or HTTPS on `localhost`, `127.0.0.1` or `[::1]` at `/openapi/v1.json` with an optional port. It rejects credentials, query parameters, fragments and redirects. Review both generated files before committing.
 
 ```powershell
 npm run contracts --workspace @curateds/web -- http://localhost:8080/openapi/v1.json
