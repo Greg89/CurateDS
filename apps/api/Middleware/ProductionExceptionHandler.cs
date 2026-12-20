@@ -27,8 +27,7 @@ internal static class ProductionExceptionHandler
             if (ex is not null)
             {
                 var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
-                logger.LogError(ex, "Unhandled exception on {Method} {Path}",
-                    context.Request.Method, context.Request.Path);
+                logger.LogError(ex, "Unhandled exception during request processing");
             }
 
             context.Response.StatusCode = 500;
