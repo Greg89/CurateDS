@@ -217,3 +217,32 @@ test("duplicates reuse the exact executed step and preserve failure; incomplete 
     assert.equal(await find([run], [step]), undefined);
   }
 });
+
+const historical = id => ({ ...serviceStatus(id, false), created_at: "2026-11-30T14:40:00Z" });
+function isolated(id, peer) {
+  const done = serviceStatus(id, true);
+  return [done, { ...done, state: "pending", created_at: started }, historical(id), historical(peer)];
+}
+
+test("isolated redeploys pin only the fresh instance after an earlier skipped push", () => {
+  for (const [id, peer, service] of [[apiId, webId, "api"], [webId, apiId, "web"]]) {
+    const records = isolated(id, peer);
+    assert.deepEqual(services(records), [service]);
+    assert.deepEqual(services([...records, { ...serviceStatus(peer, true), created_at: historical(peer).created_at }]), [service]);
+  }
+});
+
+test("an isolated redeploy needs a unique matching start and no competing peer activity", () => {
+  const [done, start, old, peer] = isolated(apiId, webId);
+  for (const records of [
+    [done, old, peer], [done, start, old], [done, start, peer],
+    [done, { ...start, creator: { login: "other" } }, old, peer],
+    [done, { ...start, created_at: old.created_at }, old, peer],
+    [done, { ...start, target_url: start.target_url.replace("17f6", "1234") }, old, peer],
+    [done, { ...done, state: "failure", created_at: deployment.created_at }, start, old, peer],
+    [done, start, { ...serviceStatus(webId, true), state: "pending", created_at: started }, old, peer],
+    [done, start, { ...serviceStatus(webId, true), creator: { login: "other" } }, old, peer],
+    [done, start, { ...peer, creator: { login: "other" } }, old],
+  ]) assert.throws(() => services(records), /web/i);
+  assert.throws(() => services([done, start, old, peer], [deployment, { ...deployment, id: 202 }]), /web/i);
+});
