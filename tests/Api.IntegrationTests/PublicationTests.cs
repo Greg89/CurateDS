@@ -76,7 +76,8 @@ public sealed class PublicationTests
         (await client.DeleteAsync(path)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.DeleteAsync(path)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await Publish(client, collection.Id, pending)).StatusCode.Should().Be(HttpStatusCode.Conflict);
-        var gone = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, "/showcases/reading-room"));
+        using var request = new HttpRequestMessage(HttpMethod.Head, "/showcases/reading-room");
+        using var gone = await client.SendAsync(request);
         gone.StatusCode.Should().Be(HttpStatusCode.NotFound); gone.Headers.CacheControl!.NoStore.Should().BeTrue();
         (await client.GetAsync($"{path}/previews/{pending.Token}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         var status = await client.GetFromJsonAsync<PublicationStatus>(path); status!.Slug.Should().Be("reading-room");
