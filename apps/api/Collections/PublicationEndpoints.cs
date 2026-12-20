@@ -36,7 +36,7 @@ public static class PublicationEndpoints
         return app;
     }
     private static IResult Image(PublicationImage image) => Results.File(image.Bytes, image.ContentType, enableRangeProcessing: false);
-    private sealed class BoundaryFilter(bool anonymous) : IEndpointFilter
+    internal sealed class BoundaryFilter(bool anonymous) : IEndpointFilter
     {
         public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
         {
@@ -47,7 +47,10 @@ public static class PublicationEndpoints
             catch (PublicationConflictException error) { return Results.Json(new { code = "review_again", message = error.Message }, statusCode: 409); }
             catch (ArgumentException error) when (!anonymous) { return Results.Json(new { code = "invalid_request", message = error.Message }, statusCode: 400); }
             catch (PublicationMediaException) { return Results.Json(new { code = "image_unavailable", message = "Retry or prepare a review without images." }, statusCode: 422); }
-            catch (Exception) { return Results.Json(new { code = "showcase_unavailable" }, statusCode: 503); }
+            catch (Exception error) when (PublicationFailure.CanRecover(error, context.HttpContext.RequestAborted))
+            {
+                return Results.Json(new { code = "showcase_unavailable" }, statusCode: 503);
+            }
         }
     }
 }
