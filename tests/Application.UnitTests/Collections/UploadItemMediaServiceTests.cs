@@ -178,9 +178,10 @@ public sealed class UploadItemMediaServiceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task FailedCompensation_WarnsWithoutPrivateDetailsAndPreservesTransactionError(bool cancelled)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task FailedCompensation_WarnsWithoutPrivateDetailsAndPreservesTransactionError(bool cancelled, bool loggerFails)
     {
         var collection = Collection.Create("owner", "Records", DateTime.UtcNow, "system");
         var item = Item.Create(collection.Id, "Album", null, 1, DateTime.UtcNow, "system");
@@ -191,7 +192,7 @@ public sealed class UploadItemMediaServiceTests
                 ? new OperationCanceledException("provider detail")
                 : new IOException("provider detail")
         };
-        var logger = new RecordingLogger();
+        var logger = new RecordingLogger(loggerFails);
         var service = new UploadItemMediaService(
             new FakeCollectionRepository(collection), new FakeItemRepository(item),
             new FakeCatalogUnitOfWork { ExceptionToThrowAfterOperation = failure }, storage, logger);
@@ -209,7 +210,7 @@ public sealed class UploadItemMediaServiceTests
         warning.Message.Should().Be("Media upload compensation failed. An unreferenced object may remain in storage.");
     }
 
-    private sealed class RecordingLogger : ILogger<UploadItemMediaService>
+    private sealed class RecordingLogger(bool fail) : ILogger<UploadItemMediaService>
     {
         public List<(string Message, Exception? Error)> Warnings { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
@@ -217,7 +218,9 @@ public sealed class UploadItemMediaServiceTests
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            if (logLevel == LogLevel.Warning) Warnings.Add((formatter(state, exception), exception));
+            if (logLevel != LogLevel.Warning) return;
+            Warnings.Add((formatter(state, exception), exception));
+            if (fail) throw new IOException("Logging failed.");
         }
     }
 

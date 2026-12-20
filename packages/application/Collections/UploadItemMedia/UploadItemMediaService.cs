@@ -100,16 +100,7 @@ public sealed class UploadItemMediaService
         }
         catch
         {
-            try
-            {
-                await _mediaStorageService.DeleteAsync(storageKey, cancellationToken);
-            }
-            catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException or AccessViolationException))
-            {
-                // Preserve the transaction error even if cleanup was cancelled. Never log the key or provider response.
-                _logger?.LogWarning("Media upload compensation failed. An unreferenced object may remain in storage.");
-            }
-
+            await TryCompensateAsync(storageKey, cancellationToken);
             throw;
         }
 
@@ -122,6 +113,31 @@ public sealed class UploadItemMediaService
             asset.IsPrimary,
             asset.UploadedUtc);
     }
+
+    private async Task TryCompensateAsync(string storageKey, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _mediaStorageService.DeleteAsync(storageKey, cancellationToken);
+            return;
+        }
+        catch (Exception error) when (IsNonFatal(error))
+        {
+            // A cancelled or failed delete must not replace the transaction error.
+        }
+
+        try
+        {
+            _logger?.LogWarning("Media upload compensation failed. An unreferenced object may remain in storage.");
+        }
+        catch (Exception error) when (IsNonFatal(error))
+        {
+            // Logging is best effort too. The caller rethrows the original transaction error.
+        }
+    }
+
+    private static bool IsNonFatal(Exception error) =>
+        error is not (OutOfMemoryException or StackOverflowException or AccessViolationException);
 
     private static void ValidateCommand(UploadItemMediaCommand command)
     {
