@@ -7,6 +7,7 @@ using CurateDS.Application.Common;
 using CurateDS.Domain.Collections;
 using FluentAssertions;
 using FluentValidation;
+using Microsoft.Extensions.Logging;
 
 namespace CurateDS.Application.UnitTests.Collections;
 
@@ -176,12 +177,60 @@ public sealed class UploadItemMediaServiceTests
         await act.Should().ThrowAsync<NotFoundException>();
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task FailedCompensation_WarnsWithoutPrivateDetailsAndPreservesTransactionError(bool cancelled, bool loggerFails)
+    {
+        var collection = Collection.Create("owner", "Records", DateTime.UtcNow, "system");
+        var item = Item.Create(collection.Id, "Album", null, 1, DateTime.UtcNow, "system");
+        var failure = new InvalidOperationException("Database commit failed.");
+        var storage = new FakeMediaStorageService
+        {
+            DeleteFailure = cancelled
+                ? new OperationCanceledException("provider detail")
+                : new IOException("provider detail")
+        };
+        var logger = new RecordingLogger(loggerFails);
+        var service = new UploadItemMediaService(
+            new FakeCollectionRepository(collection), new FakeItemRepository(item),
+            new FakeCatalogUnitOfWork { ExceptionToThrowAfterOperation = failure }, storage, logger);
+
+        using var stream = new MemoryStream(new byte[512]);
+        var upload = () => service.ExecuteAsync(new UploadItemMediaCommand(
+            collection.OwnerId, collection.Id, item.Id, stream, "image/png", "private.png", 512), default);
+
+        var result = await upload.Should().ThrowAsync<InvalidOperationException>();
+        result.Which.Should().BeSameAs(failure);
+        storage.UploadedKeys.Should().ContainSingle();
+        storage.DeletedKeys.Should().Equal(storage.UploadedKeys);
+        var warning = logger.Warnings.Should().ContainSingle().Which;
+        warning.Error.Should().BeNull();
+        warning.Message.Should().Be("Media upload compensation failed. An unreferenced object may remain in storage.");
+    }
+
+    private sealed class RecordingLogger(bool fail) : ILogger<UploadItemMediaService>
+    {
+        public List<(string Message, Exception? Error)> Warnings { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel != LogLevel.Warning) return;
+            Warnings.Add((formatter(state, exception), exception));
+            if (fail) throw new IOException("Logging failed.");
+        }
+    }
+
     private sealed class FakeMediaStorageService : IMediaStorageService
     {
         private int _callCount;
 
         public List<string> UploadedKeys { get; } = [];
 
+        public Exception? DeleteFailure { get; init; }
         public List<string> DeletedKeys { get; } = [];
 
         public Task<string> UploadAsync(Guid collectionId, Guid itemId, Stream content, string contentType, string fileExtension, CancellationToken cancellationToken)
@@ -194,6 +243,7 @@ public sealed class UploadItemMediaServiceTests
         public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
         {
             DeletedKeys.Add(storageKey);
+            if (DeleteFailure is not null) return Task.FromException(DeleteFailure);
             return Task.CompletedTask;
         }
 

@@ -3,6 +3,7 @@ using CurateDS.Application.Abstractions.Persistence;
 using CurateDS.Application.Common;
 using CurateDS.Domain.Collections;
 using FluentValidation;
+using Microsoft.Extensions.Logging;
 
 namespace CurateDS.Application.Collections.UploadItemMedia;
 
@@ -23,17 +24,20 @@ public sealed class UploadItemMediaService
     private readonly IItemRepository _itemRepository;
     private readonly ICatalogUnitOfWork _unitOfWork;
     private readonly IMediaStorageService _mediaStorageService;
+    private readonly ILogger<UploadItemMediaService>? _logger;
 
     public UploadItemMediaService(
         ICollectionRepository collectionRepository,
         IItemRepository itemRepository,
         ICatalogUnitOfWork unitOfWork,
-        IMediaStorageService mediaStorageService)
+        IMediaStorageService mediaStorageService,
+        ILogger<UploadItemMediaService>? logger = null)
     {
         _collectionRepository = collectionRepository;
         _itemRepository = itemRepository;
         _unitOfWork = unitOfWork;
         _mediaStorageService = mediaStorageService;
+        _logger = logger;
     }
 
     public async Task<MediaAssetDto> ExecuteAsync(
@@ -96,15 +100,7 @@ public sealed class UploadItemMediaService
         }
         catch
         {
-            try
-            {
-                await _mediaStorageService.DeleteAsync(storageKey, cancellationToken);
-            }
-            catch
-            {
-                // Best-effort compensation: preserve the original database failure.
-            }
-
+            await TryCompensateAsync(storageKey, cancellationToken);
             throw;
         }
 
@@ -117,6 +113,31 @@ public sealed class UploadItemMediaService
             asset.IsPrimary,
             asset.UploadedUtc);
     }
+
+    private async Task TryCompensateAsync(string storageKey, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _mediaStorageService.DeleteAsync(storageKey, cancellationToken);
+            return;
+        }
+        catch (Exception error) when (IsNonFatal(error))
+        {
+            // A cancelled or failed delete must not replace the transaction error.
+        }
+
+        try
+        {
+            _logger?.LogWarning("Media upload compensation failed. An unreferenced object may remain in storage.");
+        }
+        catch (Exception error) when (IsNonFatal(error))
+        {
+            // Logging is best effort too. The caller rethrows the original transaction error.
+        }
+    }
+
+    private static bool IsNonFatal(Exception error) =>
+        error is not (OutOfMemoryException or StackOverflowException or AccessViolationException);
 
     private static void ValidateCommand(UploadItemMediaCommand command)
     {
