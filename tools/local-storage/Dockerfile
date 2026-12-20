@@ -1,6 +1,6 @@
 # Development-only MinIO build from its final published security release.
 # Source and license: https://github.com/minio/minio/tree/RELEASE.2025-10-15T17-29-55Z
-FROM golang:1.24.8-alpine AS build
+FROM golang:1.27.4-alpine AS build
 RUN CGO_ENABLED=0 go install github.com/minio/minio@RELEASE.2025-10-15T17-29-55Z
 
 FROM alpine:3.22
