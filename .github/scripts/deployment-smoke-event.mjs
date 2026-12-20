@@ -9,7 +9,48 @@ const project = "https://railway.com/project/eda7c331-a1a5-4885-90ec-6b11f2d25e8
 const serviceIds = { web: "c64c67c4-b8af-4bac-86b8-14bb20fcb50a", api: "bf5c2ea4-e057-4b48-8ae9-48013312399d" };
 const watchPathSkip = "No deployment needed - watched paths not modified";
 
+// Railway can start a single service just before creating the GitHub deployment.
+// Require a previous push on this SHA and an unambiguous new instance lifecycle.
+// Historical records establish prior activity only, never a current success or skip.
+function isolatedRedeploy(deployment, notification, statuses, attempts) {
+  const started = Date.parse(deployment.created_at);
+  const earliest = started - 60_000;
+  const relevant = record => Date.parse(record.created_at) >= earliest &&
+    record.created_at <= notification.created_at;
+  const candidates = attempts.filter(attempt => attempt.creator?.login === railway && relevant(attempt));
+  if (candidates.length !== 1 || candidates[0].id !== deployment.id) return;
+
+  const current = statuses.filter(status => relevant(status) &&
+    (status.creator?.login === railway || status.target_url?.startsWith(project)));
+  if (current.length !== 2) return;
+  const [done, pending] = current; // newest first
+  if (done.creator?.login !== railway || pending.creator?.login !== railway ||
+      done.state !== "success" || done.description === watchPathSkip || pending.state !== "pending" ||
+      pending.target_url !== done.target_url || done.created_at < deployment.created_at ||
+      pending.created_at > done.created_at || Date.parse(pending.created_at) > started + 60_000) return;
+
+  const url = URL.parse(done.target_url);
+  if (!url || url.searchParams.get("environmentId") !== deployment.payload.environmentId ||
+      !url.searchParams.get("id")) return;
+  const active = Object.entries(serviceIds).find(([, id]) => url.origin + url.pathname === project + id);
+  if (!active) return;
+
+  for (const id of Object.values(serviceIds)) {
+    const target = project + id;
+    const prior = statuses.find(status => status.creator?.login === railway &&
+      Date.parse(status.created_at) < earliest && status.target_url?.split("?")[0] === target);
+    if (prior?.state !== "success") return;
+    if (prior.target_url === target && prior.description === watchPathSkip) continue;
+    const params = new URL(prior.target_url).searchParams;
+    if (params.get("environmentId") !== deployment.payload.environmentId ||
+        !params.get("id") || params.get("id") === url.searchParams.get("id")) return;
+  }
+  return { [active[0]]: url.searchParams.get("id") };
+}
+
 export function deploymentInstances(deployment, notification, statuses, attempts) {
+  const isolated = isolatedRedeploy(deployment, notification, statuses, attempts);
+  if (isolated) return isolated;
   const deployed = {};
   for (const [service, id] of Object.entries(serviceIds)) {
     const target = project + id;
