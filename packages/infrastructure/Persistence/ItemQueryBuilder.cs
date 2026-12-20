@@ -85,14 +85,25 @@ internal static class ItemQueryBuilder
         decimal? dec = decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : null;
         bool? boolean = bool.TryParse(value, out var b) ? b : null;
         DateTime? date = DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var dt) ? dt : null;
-        return query.Where(item => db.ItemAttributeValues.Any(attribute =>
-            attribute.ItemId == item.Id && db.AttributeDefinitions.Any(definition =>
-                definition.Id == attribute.AttributeDefinitionId && definition.CollectionId == request.CollectionId && definition.Key == key) &&
-            ((attribute.ValueText != null && attribute.ValueText == value) ||
-             (number.HasValue && attribute.ValueNumber == number) ||
-             (dec.HasValue && attribute.ValueDecimal == dec) ||
-             (boolean.HasValue && attribute.ValueBoolean == boolean) ||
-             (date.HasValue && attribute.ValueDate == date))));
+        var definitionIds = db.AttributeDefinitions
+            .Where(definition => definition.CollectionId == request.CollectionId && definition.Key == key)
+            .Select(definition => definition.Id);
+
+        // A failed parse must never match an empty typed column.
+        var matches = db.ItemAttributeValues
+            .Where(attribute => definitionIds.Contains(attribute.AttributeDefinitionId))
+            .Select(attribute => new
+            {
+                attribute.ItemId,
+                Text = attribute.ValueText == value,
+                Number = number.HasValue && attribute.ValueNumber == number,
+                Decimal = dec.HasValue && attribute.ValueDecimal == dec,
+                Boolean = boolean.HasValue && attribute.ValueBoolean == boolean,
+                Date = date.HasValue && attribute.ValueDate == date
+            })
+            .Where(match => match.Text || match.Number || match.Decimal || match.Boolean || match.Date);
+
+        return query.Where(item => matches.Any(match => match.ItemId == item.Id));
     }
     private static IQueryable<Item> ApplySearchFilter(
         IQueryable<Item> query,
