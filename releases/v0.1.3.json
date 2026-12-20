@@ -1,0 +1,15 @@
+{
+  "version": "v0.1.3",
+  "base": "43935c94c4411062cb4150435a0a74039f2b255a",
+  "revision": "d87aa0acce91934ba284502f435b3faabd1c420c",
+  "summary": "CurateDS v0.1.3 is a maintenance release for the web app and API. It requires no changes to your collections or settings.",
+  "changes": [
+    "Updated the web app to Next.js 16.5.3 and the API’s validation library to FluentValidation 12.2.0.",
+    "Updated the web and API test tools and added an automated check that web tests collect coverage while checking page content.",
+    "Updated the optional local MinIO image to Alpine 3.25."
+  ],
+  "migrations": "None. No schema or migration changes. API startup still applies pending migrations. Confirm migration history and a restorable backup before applying any outstanding changes.",
+  "configuration": "None. No new settings, secrets or flags. Preserve existing authentication, storage and publication settings. The Alpine update applies only to local MinIO.",
+  "acceptance": "#403 tracks #389, #395, #401, #394, #390 and #402 across #396–#400. Develop CI https://github.com/Greg89/CurateDS/actions/runs/50676069697 and automatic web smoke https://github.com/Greg89/CurateDS/actions/runs/50676520645 passed. Independent read-only beta smoke pinned web d87aa0a and API e57d543 before and after connectivity, assets, anonymous denial, login redirect, callback origin, PKCE and error checks. API inputs match the frozen revision. Before promotion review environment differences, outstanding findings in #369 and any required live sign-in, session renewal, private media and publication checks. These authenticated flows were not exercised by smoke. Require all three promotion checks, then verify production CI, scans, both Railway deployments and live revisions and smoke before publication.",
+  "rollback": "Before merge, keep the promotion in draft or cancel and remove this source through a reviewed PR. After merge, withhold publication on failure. The owner should approve a forward fix or targeted revert through beta after reviewing security impact. Revert the web manifest and lockfile together, keep Vitest and its coverage provider aligned and keep both FluentValidation references aligned. Preserve database and media contents and local volumes. Repeat CI, scans and pinned smoke in beta and production. Never move a published tag."
+}
