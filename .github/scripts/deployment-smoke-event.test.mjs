@@ -105,6 +105,32 @@ test("Railway service statuses select web-only, API-only and combined deployment
   ]) assert.deepEqual(services([serviceStatus(webId, web), serviceStatus(apiId, api)]), expected);
 });
 
+function scopedSkip(id) {
+  return { ...serviceStatus(id, true), description: serviceStatus(id, false).description };
+}
+
+test("scoped watch-path skips exclude only the skipped service", () => {
+  assert.deepEqual(services([scopedSkip(webId), serviceStatus(apiId, true)]), ["api"]);
+  assert.deepEqual(services([serviceStatus(webId, true), scopedSkip(apiId)]), ["web"]);
+});
+
+test("a successful notification must include a deployed service", () => {
+  assert.throws(() => services([scopedSkip(webId), scopedSkip(apiId)]), /no.*deploy/i);
+  assert.throws(() => services([serviceStatus(webId, false), scopedSkip(apiId)]), /no.*deploy/i);
+});
+
+test("scoped skips still require trusted, timely service evidence and a deployment ID", () => {
+  const skip = scopedSkip(apiId);
+  for (const change of [
+    { creator: { login: "other" } }, { state: "pending" },
+    { created_at: started }, { created_at: repeat.created_at },
+    { target_url: skip.target_url.replace("beta-id", "prod-id") },
+    { target_url: skip.target_url.replace(project, "https://example.org/") },
+    { target_url: skip.target_url.replace(apiId, webId) },
+    { target_url: skip.target_url.replace(/id=[^&]+&/, "") },
+  ]) assert.throws(() => services([serviceStatus(webId, true), { ...skip, ...change }]), /api/i);
+});
+
 test("unknown, pending, untrusted and wrong-environment evidence cannot narrow SHA checks", () => {
   const web = serviceStatus(webId, true);
   const api = serviceStatus(apiId, true);
