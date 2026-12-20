@@ -15,7 +15,7 @@ public sealed class CollectionOpenApiTests : IClassFixture<CollectionApiFactory>
     public async Task WebContractSnapshot_ShouldMatchApiOperationsAndSchemas()
     {
         var live = (await _client.GetFromJsonAsync<JsonObject>("/openapi/v1.json"))!;
-        var file = Path.Combine(AppContext.BaseDirectory, "collections.openapi.json");
+        var file = Path.Join(AppContext.BaseDirectory, "collections.openapi.json");
         var snapshot = JsonNode.Parse(await File.ReadAllTextAsync(file))!;
 
         foreach (var (path, operations) in snapshot["paths"]!.AsObject())
