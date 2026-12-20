@@ -9,7 +9,6 @@ const id = "33333333-3333-4333-8333-333333333333";
 const other = "44444444-4444-4444-8444-444444444444";
 const workspace = `/collections/${id}`;
 const review = `${workspace}/showcase/review`;
-const api = `/api/collections/${id}/publication`;
 const visitor = "/showcase/the-quiet-library";
 const origin = "http://127.0.0.1:3101";
 const fixture = "http://127.0.0.1:3102";

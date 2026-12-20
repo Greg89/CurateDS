@@ -218,11 +218,9 @@ public sealed class CollectionEndpointsTests : IClassFixture<CollectionApiFactor
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var paged = await response.Content.ReadFromJsonAsync<PagedItemsResponse>(JsonOptions);
-        var items = paged?.Items;
+        var items = await ReadItemsAsync(response);
 
-        items.Should().NotBeNull();
-        items!.Should().Contain(item => item.Name == "Root");
+        items.Should().Contain(item => item.Name == "Root");
     }
 
     [Fact]
@@ -509,11 +507,9 @@ public sealed class CollectionEndpointsTests : IClassFixture<CollectionApiFactor
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var paged = await response.Content.ReadFromJsonAsync<PagedItemsResponse>(JsonOptions);
-        var items = paged?.Items;
+        var items = await ReadItemsAsync(response);
 
-        items.Should().ContainSingle();
-        items![0].Name.Should().Be("Dune");
+        items.Should().ContainSingle().Which.Name.Should().Be("Dune");
     }
 
     [Fact]
@@ -606,11 +602,9 @@ public sealed class CollectionEndpointsTests : IClassFixture<CollectionApiFactor
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var paged = await response.Content.ReadFromJsonAsync<PagedItemsResponse>(JsonOptions);
-        var items = paged?.Items;
+        var items = await ReadItemsAsync(response);
 
-        items.Should().ContainSingle();
-        items![0].Name.Should().Be("Arrival");
+        items.Should().ContainSingle().Which.Name.Should().Be("Arrival");
     }
 
     [Fact]
@@ -643,11 +637,9 @@ public sealed class CollectionEndpointsTests : IClassFixture<CollectionApiFactor
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var paged = await response.Content.ReadFromJsonAsync<PagedItemsResponse>(JsonOptions);
-        var items = paged?.Items;
+        var items = await ReadItemsAsync(response);
 
-        items.Should().NotBeNull();
-        items!.Select(item => item.Name).Should().ContainInOrder("Animal Crossing", "Zelda");
+        items.Select(item => item.Name).Should().ContainInOrder("Animal Crossing", "Zelda");
     }
 
     [Fact]
@@ -830,10 +822,9 @@ public sealed class CollectionEndpointsTests : IClassFixture<CollectionApiFactor
         deleteResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         var listResponse = await _client.GetAsync($"/collections/{collection.Id}/items");
-        var paged = await listResponse.Content.ReadFromJsonAsync<PagedItemsResponse>(JsonOptions);
-        var items = paged?.Items;
+        var items = await ReadItemsAsync(listResponse);
 
-        items!.Should().NotContain(i => i.Id == item.Id);
+        items.Should().NotContain(i => i.Id == item.Id);
     }
 
     [Fact]
@@ -941,6 +932,12 @@ public sealed class CollectionEndpointsTests : IClassFixture<CollectionApiFactor
             $"/collections/{collection.Id}/attribute-definitions/{Guid.NewGuid()}");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    private static async Task<IReadOnlyList<ItemSummaryResponse>> ReadItemsAsync(HttpResponseMessage response)
+    {
+        var page = await response.Content.ReadFromJsonAsync<PagedItemsResponse>(JsonOptions);
+        return page?.Items ?? throw new Xunit.Sdk.XunitException("Expected an item list in the paged response.");
     }
 
     private async Task<CollectionResponse> CreateCollectionAsync(string name)
@@ -1516,9 +1513,9 @@ public sealed class CollectionEndpointsTests : IClassFixture<CollectionApiFactor
     {
         var collection = await CreateCollectionAsync(UniqueName("Primary404"));
 
-        var response = await _client.PutAsync(
-            $"/collections/{collection.Id}/items/{Guid.NewGuid()}/media/{Guid.NewGuid()}/primary",
-            new StringContent(string.Empty));
+        using var content = new StringContent(string.Empty);
+        using var response = await _client.PutAsync(
+            $"/collections/{collection.Id}/items/{Guid.NewGuid()}/media/{Guid.NewGuid()}/primary", content);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }

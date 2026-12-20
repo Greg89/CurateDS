@@ -1,0 +1,17 @@
+{
+  "version": "v0.1.2",
+  "base": "4737bdeb81147ee444fa1e6fe61a142c10bea674",
+  "revision": "c2afe8a3d01476f516685f8745076a0eaed33bfc",
+  "summary": "This security update patches the web and API runtime images and improves how CurateDS handles errors during media uploads and publication.",
+  "changes": [
+    "Updated runtime packages and added build checks to keep both images at or above the required security patch levels for those packages.",
+    "Removed request methods and paths from the API’s unhandled error message template. Storage startup warnings now omit provider error details.",
+    "Added a warning when a failed upload leaves cleanup unfinished. Publication recovery now distinguishes cancellation and fatal errors from failures it can retry.",
+    "Updated React, Entity Framework Core and the S3 client, and corrected PostgreSQL script generation for existing installations.",
+    "Restored automated code and container scanning, tightened validation of local API contract imports and fixed deployment checks for isolated service redeployments."
+  ],
+  "migrations": "No new migration or schema change. #370 corrects SQL statement endings in the existing OwnerIdStringType migration for idempotent PostgreSQL scripts. Relational startup still applies pending EF migrations. Already recorded migrations do not rerun. Check migration history and confirm a restorable database backup before applying any outstanding changes.",
+  "configuration": "No new secrets, settings or flags. Keep Publication:Enabled and Storage:EnforcePrivateReadPolicy at their approved values. Private enforcement requires configured storage and removes the bucket policy at startup. Verify bucket ownership and access before promotion. API watch paths were already aligned in both Railway environments.",
+  "acceptance": "#369 covers residual risk and release tracking. Includes 25 PRs across #360–#363, #366, #367, #369 and #385. Develop CI https://github.com/Greg89/CurateDS/actions/runs/50655132413 and automatic API smoke https://github.com/Greg89/CurateDS/actions/runs/50655927760 passed. Independent beta checks pinned API c2afe8a and web b656391 with matching tracked inputs before and after readiness, connectivity, assets, anonymous denial, login redirect, callback, PKCE and error handling checks. Before promotion, review outstanding API runtime findings in #369, environment differences and live acceptance needs for sign-in, session renewal, media privacy and publication. These workflows were not exercised with live accounts. Require all three promotion checks. Verify production CI, both Railway revisions, scans and live smoke before publication.",
+  "rollback": "Before promotion, keep the draft blocked or cancel and remove this source through a reviewed PR. After promotion, withhold publication and have the owner approve a compatible forward fix through beta. A revert can restore vulnerable packages. If necessary, review a targeted revert and repeat CI, scans and pinned smoke before and after promotion. Preserve database history and media. If access or data is affected, stop affected writes, verify private access and coordinate recovery with the owner from validated backups. Never move a published tag."
+}

@@ -71,7 +71,7 @@ internal static class PublicationSnapshot
         {
             var groups = items.GroupBy(i => i.ItemTypeId).Select(g => new { Id = g.Key, Count = g.Count() });
             var named = from g in groups
-                        join t in db.ItemTypes on g.Id equals (Guid?)t.Id into names
+                        join t in db.ItemTypes on g.Id equals t.Id into names
                         from t in names.DefaultIfEmpty()
                         select new { g.Id, g.Count, Name = t == null ? "No item type" : t.Name };
             var top = await named.OrderByDescending(g => g.Count).ThenBy(g => g.Name).ThenBy(g => g.Id).Take(6).ToListAsync(ct);

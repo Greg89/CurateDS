@@ -60,7 +60,12 @@ internal sealed class PublicationCleanupWorker(IServiceScopeFactory scopes, ICon
     {
         if (!config.GetValue<bool>("Publication:Enabled")) return;
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(2));
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        await RunCleanupLoopAsync(timer.WaitForNextTickAsync, stoppingToken);
+    }
+
+    internal async Task RunCleanupLoopAsync(Func<CancellationToken, ValueTask<bool>> waitForTick, CancellationToken stoppingToken)
+    {
+        while (await waitForTick(stoppingToken))
         {
             try
             {
@@ -68,7 +73,10 @@ internal sealed class PublicationCleanupWorker(IServiceScopeFactory scopes, ICon
                 await scope.ServiceProvider.GetRequiredService<IPublicationService>().CleanupAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
-            catch (Exception) { logger.LogWarning("Publication derivative cleanup will retry on the next interval."); }
+            catch (Exception error) when (PublicationFailure.CanRecover(error, stoppingToken))
+            {
+                logger.LogWarning("Publication derivative cleanup will retry on the next interval.");
+            }
         }
     }
 }

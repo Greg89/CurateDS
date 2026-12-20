@@ -38,7 +38,9 @@ public sealed class ShowcaseSettingsTests(CollectionApiFactory factory) : IClass
         using var client = factory.CreateClient();
         var collection = (await (await client.PostAsJsonAsync("/collections", new { name = "Showcase validation" })).Content.ReadFromJsonAsync<CollectionResponse>())!;
         var path = $"/collections/{collection.Id}/showcase-settings";
-        (await client.PutAsync(path, new StringContent(json, System.Text.Encoding.UTF8, "application/json"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        using var response = await client.PutAsync(path, content);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await client.GetFromJsonAsync<ShowcaseSettingsDto>(path))!.Should().Be(new ShowcaseSettingsDto(collection.Id, "gallery", false, false));
     }
 
@@ -51,11 +53,13 @@ public sealed class ShowcaseSettingsTests(CollectionApiFactory factory) : IClass
             var db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>(); db.Collections.Add(foreign); await db.SaveChangesAsync();
         }
         using var client = factory.CreateClient();
-        foreach (var id in new[] { foreign.Id, Guid.NewGuid() })
+        var paths = new[] { foreign.Id, Guid.NewGuid() }.Select(id => $"/collections/{id}/showcase-settings");
+        foreach (var path in paths)
         {
-            var path = $"/collections/{id}/showcase-settings";
-            (await client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-            (await client.PutAsJsonAsync(path, new { layout = "journal", showGrowth = true, showTypes = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            using var read = await client.GetAsync(path);
+            read.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            using var update = await client.PutAsJsonAsync(path, new { layout = "journal", showGrowth = true, showTypes = true });
+            update.StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
     }
 }

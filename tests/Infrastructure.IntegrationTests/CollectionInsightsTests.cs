@@ -10,6 +10,36 @@ namespace CurateDS.Infrastructure.IntegrationTests;
 
 public sealed class CollectionInsightsTests
 {
+    [Fact]
+    public async Task ExactFilter_RequiresTheRightFieldAndAnInterpretableValue()
+    {
+        await using var database = await TransactionTestDatabase.OpenAsync();
+        await using var db = new CatalogDbContext(database.Options);
+        await database.InitializeAsync(db);
+        var now = DateTime.UtcNow;
+        var collection = Collection.Create("owner", "Collection", now, "owner");
+        var count = AttributeDefinition.Create(collection.Id, "Count", AttributeDataType.Number, false, true, 0, now, "owner");
+        var label = AttributeDefinition.Create(collection.Id, "Label", AttributeDataType.Text, false, true, 1, now, "owner");
+        var item = Item.Create(collection.Id, "Item", null, 1, now, "owner");
+        item.AttributeValues.Add(ItemAttributeValue.Create(item.Id, count, "2"));
+        item.AttributeValues.Add(ItemAttributeValue.Create(item.Id, label, "other"));
+        db.Collections.Add(collection);
+        db.AttributeDefinitions.AddRange(count, label);
+        db.Items.Add(item);
+        await db.SaveChangesAsync();
+
+        var items = new ItemRepository(db);
+        var query = new ListItemsQuery("owner", collection.Id, null, null, [], [], "name", "asc", 1, 48);
+        async Task<int> Matches(string? key, string? value) =>
+            (await items.QueryAsync(query with { ExactAttributeKey = key, ExactAttributeValue = value }, default)).TotalCount;
+
+        (await Matches($" {count.Key} ", " 2 ")).Should().Be(1);
+        (await Matches(count.Key, "other")).Should().Be(0);
+        (await Matches(label.Key, "2")).Should().Be(0);
+        (await Matches(count.Key, " ")).Should().Be(0);
+        (await Matches(null, "2")).Should().Be(0);
+    }
+
     [Theory]
     [InlineData(AttributeDataType.Text, "Red", "Redwood")]
     [InlineData(AttributeDataType.Number, "2", "20")]

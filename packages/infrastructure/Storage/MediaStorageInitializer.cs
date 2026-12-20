@@ -60,12 +60,9 @@ public sealed class MediaStorageInitializer : IHostedService
             {
                 // Already exists and we own it — that's fine
             }
-            catch (AmazonS3Exception ex) when (ex.ErrorCode is "BucketAlreadyExists")
+            catch (AmazonS3Exception ex) when (!_options.EnforcePrivateReadPolicy && ex.ErrorCode == "BucketAlreadyExists")
             {
-                if (_options.EnforcePrivateReadPolicy) throw;
-                _logger.LogWarning(ex,
-                    "Media storage bucket '{Bucket}' already exists and is owned by another account. Check your storage configuration.",
-                    _options.BucketName);
+                _logger.LogWarning("Media storage bucket already exists and is owned by another account. Check your storage configuration.");
                 return;
             }
 
@@ -79,16 +76,10 @@ public sealed class MediaStorageInitializer : IHostedService
         {
             throw;
         }
-        catch (Exception) when (_options.EnforcePrivateReadPolicy)
+        // Only optional storage may start degraded. Never log provider responses or configuration here.
+        catch (Exception) when (!_options.EnforcePrivateReadPolicy)
         {
-            // Do not start a deployment claiming private media when enforcement failed.
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex,
-                "Media storage initialisation failed. Uploads may fail until storage is configured and bucket '{Bucket}' exists.",
-                _options.BucketName);
+            _logger.LogWarning("Media storage initialisation failed. Check storage configuration and bucket access before uploading.");
         }
     }
 

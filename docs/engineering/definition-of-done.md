@@ -33,6 +33,14 @@ Full preflight cleans up its PostgreSQL container and image tag on normal comple
 
 Record preflight mode, revision, results and omissions in the [review handoff](independent-review.md). Hosted CI remains required. Review weekly Dependabot version updates into `develop` with the same evidence. Check framework compatibility and pinned runtime versions before accepting major upgrades. Handle urgent security alerts separately.
 
+### Web Docker updates
+
+Dependabot checks `/apps/web` weekly against `develop`. Its [major-version filter](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#ignore) applies only to routine updates of the `node` image. The web job allows one open PR. The API and local storage share a separate two-PR limit. Security updates use the default branch and remain outside this rule.
+
+Both web stages use the floating `node:24-alpine` tag. New Node 24 builds can arrive without a Dockerfile diff. Use a fresh base image when verifying a fix. For a planned major upgrade, review the web engine range, both Docker stages and the Node versions in Actions together. Check the actual Node version in each stage against the engine range and run full preflight before merging.
+
+After the configuration reaches `main`, check the next Dependabot runs for all three Docker paths. Confirm that a routine Node 25 proposal like #351 is filtered and that the API and local storage still receive updates.
+
 ## After merge
 
 Record beta verification separately from production verification in the [issue workflow](agent-workflow.md). Frontend CI runs Playwright against the deployment image with fixtures. Real session renewal, owner media access and publication privacy need separate authorized acceptance when affected.

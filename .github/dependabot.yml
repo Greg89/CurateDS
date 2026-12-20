@@ -34,8 +34,19 @@ updates:
     open-pull-requests-limit: 2
 
   - package-ecosystem: docker
-    directories: ["/apps/api", "/apps/web", "/tools/local-storage"]
+    directories: ["/apps/api", "/tools/local-storage"]
     target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+
+  - package-ecosystem: docker
+    directory: /apps/web
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    # Coordinate Node majors with the web engine range and both Dockerfile stages.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
