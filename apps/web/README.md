@@ -163,6 +163,8 @@ npx playwright install chromium
 npm run test:e2e --workspace @curateds/web
 ```
 
+Run `npm run test:web:coverage` for the full V8 report. The shared `npm run check:web` also runs `npm run test:coverage:smoke --workspace @curateds/web` against the showcase reports component. Its 1% line minimum checks that the provider records execution alongside DOM matcher assertions. Keep Vitest and its V8 provider at the same version and check the jest-dom peer range when upgrading.
+
 Browser tests start isolated servers on loopback ports 3101 and 3102 and exercise the production standalone build. They cover unauthenticated denial, SDK test-session access, URL-driven switching/history, empty/missing collections, and API failure recovery on desktop and mobile. Session checks also cover consecutive refresh-token rotations, persistence of refreshed credentials across requests, missing/rejected refresh tokens, and logout revocation, cookie deletion, and protected-route denial. Build first. To use installed Edge on Windows, set `$env:PLAYWRIGHT_CHANNEL='msedge'`.
 
 The Playwright server command preloads `e2e/auth-transport.mjs` to route only the reserved `https://test.invalid` issuer to the local fixture. The production SDK and collection route execute normally; the fixture supplies discovery and token responses. This preload is not used by normal development, start, or Docker commands. These checks do not prove the live tenant's refresh grants or logout URL configuration.
