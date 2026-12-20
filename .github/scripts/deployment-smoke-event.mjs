@@ -20,7 +20,7 @@ export function deploymentInstances(deployment, notification, statuses, attempts
       if (!url || url.origin + url.pathname !== target) return false;
       if (url.searchParams.get("environmentId") === deployment.payload.environmentId)
         return status.created_at >= deployment.created_at;
-      // Railway's watch-path skip has no environment ID and can precede deployment creation by seconds.
+      // A bare watch-path skip can precede deployment creation by seconds.
       if (url.href !== target || status.description !== watchPathSkip) return false;
       const contemporaries = attempts.filter(attempt => attempt.creator?.login === railway &&
         Math.abs(Date.parse(attempt.created_at) - Date.parse(status.created_at)) <= 60_000);
@@ -30,6 +30,8 @@ export function deploymentInstances(deployment, notification, statuses, attempts
     if (record.description === watchPathSkip && record.target_url === target) continue;
     const instance = new URL(record.target_url).searchParams.get("id");
     if (!instance) throw new Error(`Missing Railway deployment ID for ${service}.`);
+    // A scoped watch-path skip has an instance ID even though the service did not deploy.
+    if (record.description === watchPathSkip) continue;
     deployed[service] = instance;
   }
   if (!Object.keys(deployed).length) throw new Error("No services deployed for this success notification.");
