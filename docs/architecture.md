@@ -14,6 +14,12 @@ CurateDS has two deployable applications. A collection request travels from the 
 
 The web workspace checks in an OpenAPI subset and its generated TypeScript types. API integration tests compare the selected methods and referenced schemas with the running API. Frontend CI regenerates the types and checks the diff. For a contract change, regenerate from the development API and update the relevant runtime schemas and fixtures in the same PR. The deployment-image browser tests use a fixture API, so this contract check covers a boundary those tests cannot exercise. [Generation commands](../apps/web/README.md#api-contract-generation)
 
+### OpenAPI XML comments
+
+The API and its integration tests use the runtime OpenAPI package. When neither project documentation nor additional XML files supply comments, the package's source generator emits an empty comment cache. The `SkipUnusedOpenApiXmlGenerator` target in `Directory.Build.props` skips that generator for these two projects in this case. The API still registers OpenAPI and its publication schema transformer. Supplying an XML additional file or enabling `GenerateDocumentationFile` retains the generator. Enabling documentation across the whole solution also requires addressing missing public XML comments under warnings-as-errors.
+
+When upgrading the package, inspect both projects with a fresh output folder, for example `dotnet build CurateDS.sln --no-incremental -p:EmitCompilerGeneratedFiles=true -p:CompilerGeneratedFilesOutputPath=obj/openapi-check`. Check for `OpenApiXmlCommentSupport.generated.cs` in each project's output. Compare the full development `/openapi/v1.json` document with the previous build and run `CollectionOpenApiTests`. The checked-in web snapshot covers only a subset.
+
 ### Decisions before new feature work
 
 - **Keep the API authoritative.** New collection behavior belongs in an application use case. The web can validate input for immediate feedback and translate API responses for display. The existing separation also lets an owner session and an anonymous visitor exercise different access rules.

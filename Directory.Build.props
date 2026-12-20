@@ -4,4 +4,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!-- Without XML docs the OpenAPI generator emits an empty cache and redundant transformers.
+       Keep runtime OpenAPI registration and the publication schema transformer in both builds. -->
+  <Target Name="SkipUnusedOpenApiXmlGenerator" BeforeTargets="CoreCompile"
+          Condition="('$(MSBuildProjectName)' == 'CurateDS.Api' or '$(MSBuildProjectName)' == 'CurateDS.Api.IntegrationTests')
+                     and '$(GenerateDocumentationFile)' != 'true'
+                     and '@(AdditionalFiles->WithMetadataValue('Extension', '.xml'))' == ''">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)"
+                Condition="'%(Analyzer.NuGetPackageId)' == 'Microsoft.AspNetCore.OpenApi'
+                           and '%(Analyzer.Filename)' == 'Microsoft.AspNetCore.OpenApi.SourceGenerators'" />
+    </ItemGroup>
+  </Target>
 </Project>
