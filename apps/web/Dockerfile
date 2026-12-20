@@ -7,6 +7,10 @@ COPY apps/web apps/web
 RUN npm run build:web
 
 FROM node:24-alpine AS runtime
+# Keep the installed BusyBox family at or above the runtime security floor.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+    && apk info --installed 'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_client>=1.38.0-r12'
+
 # The standalone server only needs node; exclude bundled package managers and
 # their dependency trees from the deployed image.
 RUN rm -rf /usr/local/lib/node_modules /opt/yarn-v1.22.22 \
