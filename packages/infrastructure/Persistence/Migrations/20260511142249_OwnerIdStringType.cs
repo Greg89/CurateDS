@@ -11,10 +11,10 @@ namespace CurateDS.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("ALTER TABLE tags ALTER COLUMN \"OwnerId\" TYPE character varying(200) USING \"OwnerId\"::text");
-            migrationBuilder.Sql("ALTER TABLE saved_views ALTER COLUMN \"OwnerId\" TYPE character varying(200) USING \"OwnerId\"::text");
-            migrationBuilder.Sql("ALTER TABLE locations ALTER COLUMN \"OwnerId\" TYPE character varying(200) USING \"OwnerId\"::text");
-            migrationBuilder.Sql("ALTER TABLE collections ALTER COLUMN \"OwnerId\" TYPE character varying(200) USING \"OwnerId\"::text");
+            migrationBuilder.Sql("ALTER TABLE tags ALTER COLUMN \"OwnerId\" TYPE character varying(200) USING \"OwnerId\"::text;");
+            migrationBuilder.Sql("ALTER TABLE saved_views ALTER COLUMN \"OwnerId\" TYPE character varying(200) USING \"OwnerId\"::text;");
+            migrationBuilder.Sql("ALTER TABLE locations ALTER COLUMN \"OwnerId\" TYPE character varying(200) USING \"OwnerId\"::text;");
+            migrationBuilder.Sql("ALTER TABLE collections ALTER COLUMN \"OwnerId\" TYPE character varying(200) USING \"OwnerId\"::text;");
         }
 
         /// <inheritdoc />
