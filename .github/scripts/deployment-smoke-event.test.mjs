@@ -228,7 +228,13 @@ test("isolated redeploys pin only the fresh instance after an earlier skipped pu
   for (const [id, peer, service] of [[apiId, webId, "api"], [webId, apiId, "web"]]) {
     const records = isolated(id, peer);
     assert.deepEqual(services(records), [service]);
-    assert.deepEqual(services([...records, { ...serviceStatus(peer, true), created_at: historical(peer).created_at }]), [service]);
+    const prior = { ...serviceStatus(peer, true), created_at: historical(peer).created_at };
+    const fresh = records.slice(0, 3);
+    assert.throws(() => services([...fresh, prior]), /missing/i); // Same instance cannot prove an earlier deploy.
+    prior.target_url = prior.target_url.replace("17f6", "1234");
+    assert.deepEqual(services([...fresh, prior]), [service]);
+    prior.target_url = prior.target_url.replace("beta-id", "production-id");
+    assert.throws(() => services([...fresh, prior]), /missing/i);
   }
 });
 
