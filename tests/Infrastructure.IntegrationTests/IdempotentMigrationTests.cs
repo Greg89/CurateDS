@@ -24,12 +24,13 @@ public sealed class IdempotentMigrationTests
         var migrator = db.GetService<IMigrator>();
         var id = Guid.NewGuid();
         var owner = Guid.NewGuid();
+        const string createdBy = "legacy-creator";
         if (upgrade)
         {
             await migrator.MigrateAsync("20260502225549_AddItemTypes");
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO collections ("Id", "OwnerId", "Name", "CreatedUtc", "CreatedBy")
-                VALUES ({id}, {owner}, 'Before upgrade', {DateTime.UtcNow}, {owner.ToString()})
+                VALUES ({id}, {owner}, 'Before upgrade', {DateTime.UtcNow}, {createdBy})
                 """);
         }
         else
@@ -52,6 +53,7 @@ public sealed class IdempotentMigrationTests
                 var collection = await db.Collections.AsNoTracking().SingleAsync();
                 collection.Id.Should().Be(id);
                 collection.OwnerId.Should().Be(owner.ToString());
+                collection.CreatedBy.Should().Be(createdBy);
                 collection.Name.Should().Be("Before upgrade");
             }
         }
