@@ -124,11 +124,27 @@ The read-only `scripts/check-showcase-edge.mjs` checks active/revoked page, JSON
 
 The checked-in contract snapshot contains collection creation/update/vocabulary/summary/presentation, custom-field writes, Insights/activity/saved-view, item CRUD, option-listing, and media operations with their referenced schemas. It was extracted from the running .NET OpenAPI document, not authored as a parallel schema. These endpoints explicitly advertise their response types.
 
-Regenerate from a running API in Development:
+The URL command now **compares** the snapshot with a trusted development API without writing files. It accepts HTTP or HTTPS on `localhost`, `127.0.0.1` or `[::1]` at `/openapi/v1.json` with an optional port. It rejects credentials, query parameters, fragments and redirects.
 
 ```powershell
 npm run contracts --workspace @curateds/web -- http://localhost:8080/openapi/v1.json
 ```
+
+To update the snapshot and types, save the development API's OpenAPI JSON outside the repository and review it first. Pass an absolute path because npm runs the script from the web workspace.
+
+```powershell
+$document = New-TemporaryFile
+Invoke-WebRequest -Uri http://localhost:8080/openapi/v1.json -MaximumRedirection 0 -OutFile $document.FullName
+Get-Content -LiteralPath $document.FullName
+```
+
+After review, import the saved JSON and inspect both generated files before committing.
+
+```powershell
+npm run contracts --workspace @curateds/web -- --from-file $document.FullName
+git diff -- apps/web/src/lib/generated
+```
+
 
 Regenerate types offline from the checked-in snapshot:
 
