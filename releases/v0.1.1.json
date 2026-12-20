@@ -1,0 +1,13 @@
+{
+  "version": "v0.1.1",
+  "base": "c737ec30823dbd2786a69ce2655202b3b5c0436b",
+  "revision": "ac80ae56a2c8dd3a6a140d5ff5b776e17be69e00",
+  "summary": "This security update fixes a Next.js issue that could expose platform credentials during redirects. The collection experience is unchanged.",
+  "changes": [
+    "Updated Next.js from 16.4.6 to 16.5.2 to address [GHSA-4f2j-f7g9-g3gf](https://github.com/vercel/next.js/security/advisories/GHSA-4f2j-f7g9-g3gf) in App Router Server Actions."
+  ],
+  "migrations": "None. No schema, stored data or API contract changes.",
+  "configuration": "None. No changes to secrets, runtime settings or feature flags.",
+  "acceptance": "Issue #359 covers #353 only. Develop CI (https://github.com/Greg89/CurateDS/actions/runs/50539882774) and beta web smoke (https://github.com/Greg89/CurateDS/actions/runs/50540349743) passed. A separate read-only beta check pinned web ac80ae5 and API 5d8e088 before and after testing connectivity, page assets, anonymous denial, sign-in redirect, callback origin, PKCE and public error handling. The API deployment was skipped with unchanged tracked inputs. Session renewal, media privacy and publication had fixture coverage only. Review live acceptance needs and require all three promotion checks before merging. Verify production CI, Railway revisions and live smoke before publication.",
+  "rollback": "Before promotion, keep the draft blocked or cancel and remove this source through a reviewed PR. After promotion, pause publication and have the owner approve a forward fix through beta. Reverting #353 restores an affected Next.js version. Use a reviewed revert only after the owner reassesses exposure and mitigation. Repeat CI and live checks in both environments. No data restore is expected. Never move a published tag."
+}
