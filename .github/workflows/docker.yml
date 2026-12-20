@@ -1,0 +1,52 @@
+name: Trivy runtime images
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: "0 8 * * 1"
+
+permissions: {}
+
+# Keep the historical file, job IDs and SARIF categories for comparable analyses.
+jobs:
+  build-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: &scan-permissions
+      contents: read
+      actions: read
+      security-events: write
+    env:
+      SERVICE: api
+    steps: &scan-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build final runtime image locally
+        run: |
+          docker build --pull --file "apps/$SERVICE/Dockerfile" --tag "local/$SERVICE:$GITHUB_SHA" .
+          docker save "local/$SERVICE:$GITHUB_SHA" --output "$RUNNER_TEMP/image.tar"
+
+      - name: Report all vulnerability severities
+        run: bash .github/scripts/scan-image.sh --format sarif > "$RUNNER_TEMP/trivy.sarif"
+
+      - name: Upload Trivy results
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/trivy.sarif
+          category: trivy-${{ env.SERVICE }}
+
+      - name: Check for fixable high or critical findings
+        run: bash .github/scripts/scan-image.sh --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-db-update > /dev/null
+
+  build-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: *scan-permissions
+    env:
+      SERVICE: web
+    steps: *scan-steps

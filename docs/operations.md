@@ -12,6 +12,14 @@ Run `npm run ops:review` from a trusted checkout with Node 24 and GitHub CLI aut
 4. Triage open bugs, technical debt and owner decisions. Counts overlap. Search closed issues as well as open ones before creating a follow-up. One repeated workflow failure can have several causes. Group by symptom and confirmed cause before counting recurrences.
 5. Run `npm run test:operations` after changing commands, workflows or guides. CI checks relative file targets and documented npm scripts in the main operating guides. Manually verify headings, examples, environment names, watch paths and actual GitHub settings when they change.
 
+## Code scanning
+
+[CodeQL](../.github/workflows/codeql.yml) and [Trivy](../.github/workflows/docker.yml) run on pushes and pull requests targeting `develop` and `main`, plus Mondays at 08:00 UTC on the default branch. Check the first scheduled run after promotion. The weekly operations report does not establish scanner coverage.
+
+In [code scanning](https://github.com/Greg89/CurateDS/security/code-scanning), check the analysis time, ref, analyzed commit and errors for all four categories. Expect `/language:csharp` and `/language:javascript-typescript` for source, plus `trivy-api` and `trivy-web` for the final Docker stages. Compare PR results against the merge ref, then verify the actual push SHA after merge. Missing categories, failed uploads and stale default-branch results leave coverage unverified. A PR scan cannot establish the current production image digest.
+
+Trivy uploads vulnerability results before failing on fixable high or critical findings. Inspect the failed step to distinguish scanner errors from findings. The scanner reads only an image archive and a job-local cache. No repository ignore files are applied. Any future exception needs a separate reviewed policy change. Do not publish raw findings or dismiss alerts to clear a check. Group remediation privately and verify fresh results on the affected ref. Revert faulty workflow changes through a reviewed PR and record any resulting coverage gap.
+
 ## Investigate a failure
 
 For suspected private media exposure, data loss or widespread production failure, pause affected promotion work and escalate privately to the owner immediately. Preserve evidence without copying raw logs into GitHub. For a narrower regression, identify impact and the last known good revision before proposing a change.
