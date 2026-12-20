@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import openapiTS, { astToString } from "openapi-typescript";
 import { z } from "zod";
 
-// Only import the development API's local document, never a redirect target.
+// Only compare with the development API's local document, never a redirect target.
 function localOpenApi(source) {
   const url = new URL(source);
   if (
@@ -31,25 +31,18 @@ const apiDocument = z.object({
 });
 
 // Keep only the operations consumed by the collection workspace.
-// Omit the URL argument to regenerate from the checked-in snapshot without a running API.
 const snapshot = new URL(
   "../src/lib/generated/collections.openapi.json",
   import.meta.url,
 );
-const check = process.argv[2] === "--check";
-const source = check ? undefined : process.argv[2];
-let document;
-if (source) {
-  const response = await fetch(localOpenApi(source), { redirect: "error" });
-  if (!response.ok)
-    throw new Error(`OpenAPI request failed: ${response.status}`);
-  const full = apiDocument.parse(await response.json());
+function selectContract(input) {
+  const full = apiDocument.parse(input);
   const path = Object.keys(full.paths).find(
     (entry) => entry.replace(/\/$/, "") === "/collections",
   );
   if (!path || !full.paths[path].get)
     throw new Error("Collection list operation missing from OpenAPI.");
-  document = {
+  const document = {
     openapi: full.openapi,
     info: full.info,
     paths: {},
@@ -133,17 +126,36 @@ if (source) {
   collect(document.paths);
   if (!document.components.schemas.CollectionResponse)
     throw new Error("CollectionResponse metadata is missing.");
-} else {
-  document = JSON.parse(await readFile(snapshot, "utf8"));
+  return document;
 }
+
 const output = new URL("../src/lib/generated/api.d.ts", import.meta.url);
-const types = astToString(await openapiTS(document));
-if (check) {
-  const current = await readFile(output, "utf8");
-  if (current.replaceAll("\r\n", "\n") !== types) {
-    throw new Error("Stale API types. Run npm run contracts --workspace @curateds/web");
-  }
+const [mode, file, ...extra] = process.argv.slice(2);
+if (extra.length || (mode === "--from-file" ? !file : file !== undefined)) {
+  throw new Error("Expected --check, --from-file <path>, a local OpenAPI URL or no arguments");
+}
+
+if (mode && mode !== "--check" && mode !== "--from-file") {
+  // A network response is only ever compared, never generated into the workspace.
+  const response = await fetch(localOpenApi(mode), { redirect: "error" });
+  if (!response.ok)
+    throw new Error(`OpenAPI request failed: ${response.status}`);
+  const live = selectContract(await response.json());
+  const current = await readFile(snapshot, "utf8");
+  if (current.replaceAll("\r\n", "\n") !== JSON.stringify(live, null, 2) + "\n")
+    throw new Error("Contract snapshot differs. Review the API document and import it with --from-file.");
 } else {
-  if (source) await writeFile(snapshot, JSON.stringify(document, null, 2) + "\n");
-  await writeFile(output, types);
+  const document = file
+    ? selectContract(JSON.parse(await readFile(file, "utf8")))
+    : JSON.parse(await readFile(snapshot, "utf8"));
+  const types = astToString(await openapiTS(document));
+  if (mode === "--check") {
+    const current = await readFile(output, "utf8");
+    if (current.replaceAll("\r\n", "\n") !== types) {
+      throw new Error("Stale API types. Run npm run contracts --workspace @curateds/web");
+    }
+  } else {
+    if (file) await writeFile(snapshot, JSON.stringify(document, null, 2) + "\n");
+    await writeFile(output, types);
+  }
 }

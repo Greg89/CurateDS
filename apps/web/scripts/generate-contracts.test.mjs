@@ -30,12 +30,20 @@ async function fixture(t, respond) {
   return {
     url: `http://127.0.0.1:${server.address().port}/openapi/v1.json`,
     generate: (...args) => run(process.execPath, [cli, ...args]),
+    importDocument: async (text) => {
+      const file = join(root, "reviewed.json");
+      await writeFile(file, text);
+      return run(process.execPath, [cli, "--from-file", file]);
+    },
     files: () => Promise.all([readFile(jsonPath, "utf8"), readFile(typePath, "utf8")]),
   };
 }
 
-test("local OpenAPI refresh, offline regeneration and check agree", async (t) => {
+test("only an explicit file import refreshes the snapshot", async (t) => {
   const f = await fixture(t, (_, res) => res.end(snapshot));
+  await assert.rejects(f.generate(f.url), /snapshot differs/);
+  assert.deepEqual(await f.files(), ["original snapshot", "original types"]);
+  await f.importDocument(snapshot);
   await f.generate(f.url);
   const [json, declarations] = await f.files();
   assert.deepEqual(JSON.parse(json), JSON.parse(snapshot));
@@ -71,7 +79,7 @@ test("invalid metadata or schema references leave both files untouched", async (
   ]) {
     input = JSON.parse(snapshot);
     change(input);
-    await assert.rejects(f.generate(f.url));
+    await assert.rejects(f.importDocument(JSON.stringify(input)));
     assert.deepEqual(await f.files(), ["original snapshot", "original types"]);
   }
 });
