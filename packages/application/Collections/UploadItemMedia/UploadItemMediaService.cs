@@ -3,6 +3,7 @@ using CurateDS.Application.Abstractions.Persistence;
 using CurateDS.Application.Common;
 using CurateDS.Domain.Collections;
 using FluentValidation;
+using Microsoft.Extensions.Logging;
 
 namespace CurateDS.Application.Collections.UploadItemMedia;
 
@@ -23,17 +24,20 @@ public sealed class UploadItemMediaService
     private readonly IItemRepository _itemRepository;
     private readonly ICatalogUnitOfWork _unitOfWork;
     private readonly IMediaStorageService _mediaStorageService;
+    private readonly ILogger<UploadItemMediaService>? _logger;
 
     public UploadItemMediaService(
         ICollectionRepository collectionRepository,
         IItemRepository itemRepository,
         ICatalogUnitOfWork unitOfWork,
-        IMediaStorageService mediaStorageService)
+        IMediaStorageService mediaStorageService,
+        ILogger<UploadItemMediaService>? logger = null)
     {
         _collectionRepository = collectionRepository;
         _itemRepository = itemRepository;
         _unitOfWork = unitOfWork;
         _mediaStorageService = mediaStorageService;
+        _logger = logger;
     }
 
     public async Task<MediaAssetDto> ExecuteAsync(
@@ -100,9 +104,10 @@ public sealed class UploadItemMediaService
             {
                 await _mediaStorageService.DeleteAsync(storageKey, cancellationToken);
             }
-            catch
+            catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException or AccessViolationException))
             {
-                // Best-effort compensation: preserve the original database failure.
+                // Preserve the transaction error even if cleanup was cancelled. Never log the key or provider response.
+                _logger?.LogWarning("Media upload compensation failed. An unreferenced object may remain in storage.");
             }
 
             throw;
