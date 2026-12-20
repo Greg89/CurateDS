@@ -27,6 +27,49 @@ public sealed class PublicationPersistenceTests
         db.Collections.Add(collection); await db.SaveChangesAsync(); return collection;
     }
     [Fact]
+    public async Task Status_TracksPublicationSuspensionAndReservedSlug()
+    {
+        await using var database = await TransactionTestDatabase.OpenAsync();
+        var collection = await Seed(database);
+        await using var db = new CatalogDbContext(database.Options);
+        var service = Service(db);
+        Task<PublicationStatus> Read() => service.StatusAsync(Owner, collection.Id, default);
+
+        (await Read()).Should().Be(new PublicationStatus("unpublished", null, 0, null, null, null));
+        var preview = await service.PrepareAsync(Owner, collection.Id, new("frozen-room", true), default);
+        await service.PublishAsync(Owner, collection.Id, new(preview.Token, preview.Generation), default);
+        var published = await Read();
+        published.PublishedUtc.Should().NotBeNull();
+        published.Should().Be(new PublicationStatus("published", "frozen-room", 1, preview.Token, published.PublishedUtc, null));
+
+        var head = await db.Publications.SingleAsync();
+        head.Revoke("item_deleted");
+        await db.SaveChangesAsync();
+        (await Read()).Should().Be(new PublicationStatus("suspended", "frozen-room", 2, null, null, "item_deleted"));
+        var revoked = () => service.PublicAsync("frozen-room", preview.Token, default);
+        await revoked.Should().ThrowAsync<NotFoundException>();
+
+        await service.UnpublishAsync(Owner, collection.Id, default);
+        (await Read()).Should().Be(new PublicationStatus("unpublished", "frozen-room", 3, null, null, null));
+    }
+
+    [Fact]
+    public async Task Preview_GroupsItemsWithoutAType()
+    {
+        await using var database = await TransactionTestDatabase.OpenAsync();
+        var collection = await Seed(database);
+        await using var db = new CatalogDbContext(database.Options);
+        var saved = await db.Collections.SingleAsync();
+        saved.UpdateShowcaseSettings("journal", true, true, DateTime.UtcNow, Owner);
+        db.Items.AddRange(Item.Create(collection.Id, "First", null, 1, DateTime.UtcNow, Owner),
+            Item.Create(collection.Id, "Second", null, 1, DateTime.UtcNow, Owner));
+        await db.SaveChangesAsync();
+
+        var preview = await Service(db).PrepareAsync(Owner, collection.Id, new("frozen-room", true), default);
+        preview.Showcase.Types!.Groups.Should().Equal(new PublicType("No item type", 2));
+    }
+
+    [Fact]
     public async Task Migration_DefaultsToNoPublicationAndRetainsSourceData()
     {
         await using var database = await TransactionTestDatabase.OpenAsync();
