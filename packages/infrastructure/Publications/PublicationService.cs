@@ -161,7 +161,7 @@ public sealed class PublicationService(CatalogDbContext db, IMediaStorageService
         // One query verifies the live source, head, and exact edition. No owner response is used on this path.
         return await (from head in db.Publications.AsNoTracking()
                       join collection in db.Collections on head.CollectionId equals collection.Id
-                      join edition in db.ShowcaseEditions on head.ActiveEditionId equals (Guid?)edition.Id
+                      join edition in db.ShowcaseEditions on head.ActiveEditionId equals edition.Id
                       where head.Slug == slug && (!revision.HasValue || edition.Id == revision.Value) && edition.Ready
                       select edition).SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Showcase unavailable.");
     }
@@ -218,9 +218,19 @@ public sealed class PublicationService(CatalogDbContext db, IMediaStorageService
         catch (DbUpdateConcurrencyException) { throw new PublicationConflictException(); }
         catch (PostgresException error) when (error.SqlState is "40001" or "40P01") { throw new PublicationConflictException(); }
     }
-    private static PublicationStatus Status(ShowcasePublication? head) => new(
-        head?.ActiveEditionId is not null ? "published" : head?.SuspensionReason is not null ? "suspended" : "unpublished",
-        head?.Slug, head?.Generation ?? 0, head?.ActiveEditionId, head?.PublishedUtc, head?.SuspensionReason);
+    private static PublicationStatus Status(ShowcasePublication? head)
+    {
+        if (head is null) return new("unpublished", null, 0, null, null, null);
+
+        var state = head switch
+        {
+            { ActiveEditionId: not null } => "published",
+            { SuspensionReason: not null } => "suspended",
+            _ => "unpublished"
+        };
+        return new(state, head.Slug, head.Generation, head.ActiveEditionId, head.PublishedUtc, head.SuspensionReason);
+    }
+
     private static PublicationPreview Preview(ShowcaseEdition edition) => new(edition.Id, edition.ExpiresUtc, edition.Generation,
         PublicationJson.Read(edition.Payload), ["Summary and reports include the entire collection as of this review.",
             "The public cover uses the collection theme; external cover links are not shared.",
