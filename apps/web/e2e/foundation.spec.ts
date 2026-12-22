@@ -29,6 +29,28 @@ test("public landing and unauthenticated API boundary", async ({
   ).toBe(true);
 });
 
+test("a denied login callback clears the transaction and leaves collections private", async ({
+  context,
+}) => {
+  const login = await context.request.get("/auth/login", { maxRedirects: 0 });
+  expect([302, 307]).toContain(login.status());
+  const authorize = new URL(login.headers().location);
+  expect(authorize.origin).toBe("https://test.invalid");
+  const state = authorize.searchParams.get("state");
+  expect(state).toBeTruthy();
+  const transactions = await context.cookies();
+  expect(transactions).toHaveLength(1);
+
+  const denied = await context.request.get("/auth/callback", {
+    params: { state: state!, error: "access_denied" },
+    maxRedirects: 0,
+  });
+  expect(denied.status()).toBeGreaterThanOrEqual(400);
+  expect(denied.headers().location).toBeUndefined();
+  expect(await context.cookies()).toHaveLength(0);
+  expect((await context.request.get("/api/collections")).status()).toBe(401);
+});
+
 test("expired tokens refresh and persist rotating credentials across requests", async ({
   context,
   request,
