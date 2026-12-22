@@ -165,6 +165,8 @@ npm run test:e2e --workspace @curateds/web
 
 Run `npm run check:compiler` from the repository root after changing TypeScript or its consumers. This first step of `npm run check:web` compares the web manifest and lockfile, the installed package and the workspace `tsc --version`, then checks the TypeScript dependency graph with `npm ls typescript --all`. A successful clean install alone can miss stale workspace metadata.
 
+The web checks also run `npm ls postcss --all`. Keep the PostCSS override scoped to Next.js so Vite can resolve its own supported range. When upgrading Next.js, review whether its declared version still needs the security override. After a strict clean install, check both `npm ls postcss --all` and `npm ls --all` before relying on the build.
+
 Run `npm run test:web:coverage` for the full V8 report. The shared `npm run check:web` also runs `npm run test:coverage:smoke --workspace @curateds/web` against the showcase reports component. Its 1% line minimum checks that the provider records execution alongside DOM matcher assertions. Keep Vitest and its V8 provider at the same version and check the jest-dom peer range when upgrading.
 
 Browser tests start isolated servers on loopback ports 3101 and 3102 and exercise the production standalone build. They cover unauthenticated denial, SDK test-session access, URL-driven switching/history, empty/missing collections, and API failure recovery on desktop and mobile. Session checks also cover consecutive refresh-token rotations, persistence of refreshed credentials across requests, missing/rejected refresh tokens, and logout revocation, cookie deletion, and protected-route denial. Build first. To use installed Edge on Windows, set `$env:PLAYWRIGHT_CHANNEL='msedge'`.
