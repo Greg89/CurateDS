@@ -1,0 +1,15 @@
+{
+  "version": "v0.1.4",
+  "base": "9f66ac146e1fa1f8e09b5b404664aace1cafcb29",
+  "revision": "9a80eb3f18d05f33895af89d6f23433cf3db075a",
+  "summary": "CurateDS v0.1.4 updates the web sign-in and API libraries. No changes to your collections or settings are required.",
+  "changes": [
+    "Updated the Auth0 sign-in SDK to 4.35.0 and added a browser test for denied sign-ins.",
+    "Updated API health checks, OpenAPI tooling and the cryptography library while keeping the API on .NET 10.",
+    "Added checks for TypeScript and PostCSS dependency mismatches, updated the jsdom test library and refreshed the Go builder for local storage."
+  ],
+  "migrations": "None. No schema or migration files changed. API startup still applies pending migrations. Check migration history and confirm a restorable backup before applying any outstanding changes.",
+  "configuration": "None. Retain the current Auth0, storage and publication settings. The Go 1.27.5 builder is only for local MinIO. The web app stays on TypeScript 5.9.3.",
+  "acceptance": "#426 coordinates #411, #420, #405, #408, #421, #410, #422 and #425. TypeScript 7 remains deferred in #424. Develop CI https://github.com/Greg89/CurateDS/actions/runs/51092313837 and automatic web smoke https://github.com/Greg89/CurateDS/actions/runs/51093368686 passed. Independent read-only beta smoke verified web 9a80eb3 and API 7037932 before and after connectivity, assets, anonymous denial, login redirect, callback origin, PKCE and error checks. API build inputs match the frozen revision. #416 records live Auth0 acceptance with a local API, and #417 records bearer validation. Beta smoke did not exercise authenticated owner, media or publication workflows. Before promotion review environment differences, any further acceptance needs and the 45 medium and 5 low API image findings tracked under #369. Require all three promotion checks. Verify production CI, scans, both Railway deployments, live revisions and smoke before publishing.",
+  "rollback": "Before promotion, leave a blocked draft unmerged. If cancelled, remove the release source through review. After promotion, withhold publication on any mismatch. The owner should approve a compatible fix or targeted revert through beta after checking advisories. Restore the web manifest and lockfile together, keep the OpenAPI pair compatible and retain patched PostCSS and cryptography dependencies. Preserve data and media. Repeat CI, scans and pinned smoke on beta and production. Never move a published tag."
+}
